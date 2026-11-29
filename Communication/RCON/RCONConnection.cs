@@ -21,7 +21,7 @@ public sealed class RconConnection : IDisposable
     {
         "alert_user", "disconnect_user", "give_user_badge", "give_user_currency", "grant_user_bundle",
         "reload_bans", "reload_catalog", "reload_filter", "reload_items", "reload_navigator", "reload_ranks", "reload_server_settings", "reload_user_motto", "reload_user_rank", "shutdown", "take_user_badge", "take_user_currency",
-        "update_user_settings",
+        "update_user_settings", "web_friend", "calendar_open", "deliver_user_furni",
     };
 
     private readonly ILogger<RconConnection> _logger;

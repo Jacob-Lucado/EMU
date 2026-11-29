@@ -9,6 +9,7 @@ namespace Plus.HabboHotel.Campaigns
     {
         void Present(GameClient session);
         void Open(GameClient session, string campaignName, int day, bool staff = false);
+        Task<CalendarWebOpening> OpenFromWebAsync(int userId, int day);
     }
 
     public sealed record CalendarCampaign(int Id, string Name, string Image, DateTimeOffset StartsAt, int Days,
@@ -32,11 +33,16 @@ namespace Plus.HabboHotel.Campaigns
     public sealed record CalendarOffer(CalendarCampaign Campaign, ImmutableArray<CalendarReward> Rewards);
     public sealed record CalendarDataSnapshot(string Name, string Image, int CurrentDay, int Days,
         ImmutableArray<int> Opened, ImmutableArray<int> Missed);
+    /// <summary>A door opened from the website: the reward text and what was given, or the reason it stayed shut.</summary>
+    public sealed record CalendarWebOpening(string? Error, string Product = "", int Credits = 0, int Duckets = 0, int Diamonds = 0, string Badge = "",
+        string ItemName = "", int ClubDays = 0);
+
     public sealed record CalendarGrant(uint ItemId, int Credits, int Duckets, int Diamonds, string Badge, int ClubDays);
 
     [Singleton]
     public interface ICampaignCalendarStore
     {
+        (int Credits, int Duckets, int Diamonds)? Balances(int userId);
         CalendarOffer? Find(string? name, DateTimeOffset now);
         IReadOnlyList<int> Opened(int userId, int campaignId);
         CalendarGrant? Claim(int userId, CalendarCampaign campaign, CalendarReward reward, int day, bool staff,

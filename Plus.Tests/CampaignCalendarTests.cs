@@ -167,6 +167,49 @@ namespace Plus.Tests
             Inventory = new InventoryComponent { Badges = new([]), Furniture = new([], []) }
         };
 
+        [Fact]
+        public async Task A_door_opened_from_the_website_pays_an_offline_player_once()
+        {
+            var store = new Store();
+            var service = WebService(store);
+
+            var first = await service.OpenFromWebAsync(7, 6);
+            var again = await service.OpenFromWebAsync(7, 6);
+
+            Assert.Null(first.Error);
+            Assert.Equal("calendar_product_3", first.Product);
+            Assert.Equal(3, first.Credits);
+            Assert.Equal("TEST", first.Badge);
+            Assert.Equal("reward_furni", first.ItemName);
+            Assert.Equal(1, store.Writes);
+            Assert.Equal("door_closed", again.Error);
+        }
+
+        [Fact]
+        public async Task A_future_door_stays_shut_on_the_website()
+        {
+            var store = new Store();
+
+            var opening = await WebService(store).OpenFromWebAsync(7, 20);
+
+            Assert.Equal("door_closed", opening.Error);
+            Assert.Equal(0, store.Writes);
+        }
+
+        private static CampaignCalendarService WebService(ICampaignCalendarStore store) => new(store,
+            CatalogSnapshotTestSupport.Proxy<IItemDataManager>((method, _) => method == "get_Items"
+                ? new Dictionary<uint, ItemDefinition> { [10] = new() { Id = 10, ItemName = "reward_furni", ProductType = "s" } }
+                : throw new NotSupportedException(method)),
+            CatalogSnapshotTestSupport.Proxy<IBadgeManager>((method, _) => method == "get_Badges"
+                ? new Dictionary<string, BadgeDefinition> { ["TEST"] = new() { Code = "TEST" } } : throw new NotSupportedException(method)),
+            CatalogSnapshotTestSupport.Proxy<IAccessControl>((method, _) => method switch
+            {
+                "Refresh" => null,
+                "Resolve" => UserAccess.Empty,
+                _ => throw new NotSupportedException(method),
+            }),
+            new AccountSessionGate(), new FixedTimeProvider(Now), TestLogging.For<CampaignCalendarService>());
+
         internal static CampaignCalendarService Service(ICampaignCalendarStore store) => new(store,
             CatalogSnapshotTestSupport.Proxy<IItemDataManager>((method, _) => method == "get_Items"
                 ? new Dictionary<uint, ItemDefinition> { [10] = new() { Id = 10, ItemName = "reward_furni", ProductType = "s" } }
@@ -186,6 +229,7 @@ namespace Plus.Tests
             public string Name = "";
             public bool Staff;
             private readonly HashSet<int> _days = new();
+            public (int Credits, int Duckets, int Diamonds)? Balances(int userId) => (100, 20, 3);
             public CalendarOffer? Find(string? name, DateTimeOffset now) => new(Campaign, [Prize]);
             public IReadOnlyList<int> Opened(int userId, int campaignId)
             {

@@ -30,6 +30,18 @@ namespace Plus.HabboHotel.Campaigns
             return new(campaign, rewards);
         }
 
+        public (int Credits, int Duckets, int Diamonds)? Balances(int userId)
+        {
+            using var connection = database.Connection();
+            connection.Open();
+
+            if (connection.QuerySingleOrDefault<int?>("SELECT credits FROM users WHERE id = @userId", new { userId }) is not { } credits) {
+                return null;
+            }
+
+            return (credits, UserCurrencyStore.Get(connection, userId, ActivityPointType.Duckets), UserCurrencyStore.Get(connection, userId, ActivityPointType.Diamonds));
+        }
+
         public IReadOnlyList<int> Opened(int userId, int campaignId)
         {
             using var connection = database.Connection();

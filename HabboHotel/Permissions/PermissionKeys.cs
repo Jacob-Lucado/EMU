@@ -79,6 +79,8 @@ public static class PermissionKeys
     public const string CommandMoonwalk = "command.moonwalk";
     public const string CommandMusic = "command.music";
     public const string CommandMute = "command.mute";
+    public const string CommandMusicmod = "command.musicmod";
+    public const string CommandTvadd = "command.tvadd";
     public const string CommandMutebots = "command.mutebots";
     public const string CommandMutepets = "command.mutepets";
     public const string CommandOverride = "command.override";

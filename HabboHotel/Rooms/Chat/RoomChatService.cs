@@ -32,7 +32,8 @@ public sealed class RoomChatService(
     IQuestManager questManager,
     IRewardTrackManager rewardTrackManager,
     IGameClientManager clientManager,
-    TimeProvider clock) : IRoomChatService
+    TimeProvider clock,
+    IEnumerable<IRoomChatListener>? listeners = null) : IRoomChatService
 {
     /// <summary>Characters of a room chat message the hotel keeps.</summary>
     public const int MaxMessageLength = 200;
@@ -156,6 +157,10 @@ public sealed class RoomChatService(
 
         if (room.GetRoomUserManager().GetRoomUsers().Count > 1) {
             rewardTrackManager.Progress(session, RewardTrackActions.ChatWithSomeone);
+        }
+
+        foreach (var listener in listeners ?? []) {
+            listener.Said(session, room, message, shout);
         }
     }
 

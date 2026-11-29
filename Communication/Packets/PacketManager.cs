@@ -54,15 +54,7 @@ public sealed class PacketManager : IPacketManager, IDisposable
 
     private bool TryGetHeader(Type type, out uint header)
     {
-        var field = typeof(ClientPacketHeader).GetField(type.Name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
-
-        if (field != null) {
-            header = field.GetRawConstantValue() is uint id ? id : throw new InvalidOperationException($"{nameof(ClientPacketHeader)}.{field.Name} is not a packet ID constant.");
-
-            return true;
-        }
-
-        // A plugin names its own ids, and only inside the range kept for plugins.
+        // A declared id wins: a plugin's class may share its name with a packet in the header table.
         if (type.GetCustomAttribute<PacketIdAttribute>() is { } declared) {
             if (declared.Id is >= CustomPacketRanges.PluginStart and <= CustomPacketRanges.PluginEnd) {
                 header = declared.Id;
@@ -71,14 +63,23 @@ public sealed class PacketManager : IPacketManager, IDisposable
             }
 
             _logger.LogWarning("{packet} declares header {header}, outside the plugin range {start}-{end}", type.Name, declared.Id, CustomPacketRanges.PluginStart, CustomPacketRanges.PluginEnd);
+            header = 0;
+
+            return false;
         }
-        else {
+
+        var field = typeof(ClientPacketHeader).GetField(type.Name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+
+        if (field == null) {
             _logger.LogWarning("No incoming header defined for {packet}", type.Name);
+            header = 0;
+
+            return false;
         }
 
-        header = 0;
+        header = field.GetRawConstantValue() is uint id ? id : throw new InvalidOperationException($"{nameof(ClientPacketHeader)}.{field.Name} is not a packet ID constant.");
 
-        return false;
+        return true;
     }
 
     internal bool IsRegistered(uint header) => _incomingPackets.ContainsKey(header);

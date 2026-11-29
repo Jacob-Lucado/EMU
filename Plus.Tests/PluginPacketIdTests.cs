@@ -36,6 +36,21 @@ public class PluginPacketIdTests
         Assert.True(manager.IsRegistered(12345));
     }
 
+    [Fact]
+    public void ADeclaredIdWinsOverAHeaderOfTheSameName()
+    {
+        using var manager = new PacketManager([new SSOTicketEvent()], NullLogger<PacketManager>.Instance);
+
+        Assert.True(manager.IsRegistered(12346));
+        Assert.False(manager.IsRegistered(ClientPacketHeader.SSOTicketEvent));
+    }
+
+    [PacketId(12346)]
+    private sealed class SSOTicketEvent : IPacketEvent
+    {
+        public Task Parse(GameClient session, IIncomingPacket packet) => Task.CompletedTask;
+    }
+
     [PacketId(12345)]
     private sealed class PluginPacket : IPacketEvent
     {

@@ -17,6 +17,7 @@ public static class ServerPacketHeader
     public const uint UserRightsComposer = 1539;
     public const uint GamePlayerValueComposer = 786;
     public const uint GenericErrorComposer = 2260;
+    public const uint ErrorReportComposer = 2960;
     public const uint DisconnectReasonComposer = 4000;
     public const uint SetUniqueIdComposer = 65511;
     public const uint AvailabilityStatusComposer = 2087;
@@ -89,6 +90,7 @@ public static class ServerPacketHeader
     public const uint FurniRecolorUpdateComposer = 166;
     public const uint ObjectRemoveComposer = 2785;
     public const uint ObjectRemoveMultipleComposer = 1571;
+    public const uint ItemRemoveMultipleComposer = 1682;
     public const uint SlideObjectBundleComposer = 3213;
     public const uint ItemsComposer = 552;
     public const uint ItemAddComposer = 3917;
@@ -96,6 +98,7 @@ public static class ServerPacketHeader
     // Plus-only id, not an official one: furni metadata for the entries above. 5120 is free in the client's and Volt-Renderer's
     // incoming tables.
     public const uint FurnitureMetadataComposer = 5120;
+    public const uint WalkPreviewComposer = 5121;
     public const uint ItemRemoveComposer = 1326;
 
     // Room Session
@@ -533,4 +536,9 @@ public static class ServerPacketHeader
     public const uint HasClaimedProductResponseComposer = 713;
     public const uint ClaimProductResultComposer = 994;
     public const uint SecondsUntilComposer = 2845;
+
+    public const uint MysteryBoxKeysComposer = 3919;
+    public const uint ShowMysteryBoxWaitComposer = 2525;
+    public const uint CancelMysteryBoxWaitComposer = 1780;
+    public const uint GotMysteryBoxPrizeComposer = 266;
 }

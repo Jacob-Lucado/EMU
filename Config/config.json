@@ -18,7 +18,12 @@
     "Flash": {
         "Hostname": "127.0.0.1",
         "Port": 1232,
-        "Name": "Default Flash Server"
+        "Name": "Default Flash Server",
+        "TrustedProxies": [
+            "127.0.0.1",
+            "::1"
+        ],
+        "MaxConnectionsPerIp": 20
     },
     "Nitro": {
         "Hostname": "127.0.0.1",
@@ -43,9 +48,9 @@
         "Hostname": "127.0.0.1",
         "Port": 30001,
         "AllowedAddresses": [
-            "127.0.0.1",
-            "localhost"
-        ]
+            "127.0.0.1"
+        ],
+        "Secret": ""
     },
     "Encryption": {
         "RsaPrivateKeyFile": ""
@@ -70,7 +75,11 @@
     },
     "WebServer": {
         "Hostname": "127.0.0.1",
-        "Port": 8080
+        "Port": 8080,
+        "TrustedProxies": [
+            "127.0.0.1",
+            "::1"
+        ]
     },
     "Camera": {
         "RendererUrl": "http://127.0.0.1:3921/render",

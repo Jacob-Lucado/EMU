@@ -696,7 +696,7 @@ public class Room
         var furnitureSnapshot = RoomFurnitureSnapshot.Capture(snapshotFurniture, OwnerId, OwnerName);
         session.Send(new ObjectsComposer(furnitureSnapshot));
         session.Send(new FurnitureMetadataComposer(furnitureSnapshot.Items));
-        var snapshotWalls = GetRoomItemHandler().GetWall.ToArray();
+        var snapshotWalls = VisibleWallItems.ToArray();
         var wallSnapshot = RoomFurnitureSnapshot.Capture(snapshotWalls, OwnerId, OwnerName);
         session.Send(new ItemsComposer(wallSnapshot));
         session.Send(new FurnitureMetadataComposer(wallSnapshot.Items));
@@ -836,6 +836,16 @@ public class Room
             var hiding = FurniVisibility.Capture(this);
 
             return GetRoomItemHandler().GetFloor.Where(item => (!HideWired || !item.IsWired) && !FurniVisibility.Hides(hiding, item));
+        }
+    }
+
+    public IEnumerable<Item> VisibleWallItems
+    {
+        get
+        {
+            var hiding = FurniVisibility.Capture(this);
+
+            return GetRoomItemHandler().GetWall.Where(item => !FurniVisibility.Hides(hiding, item));
         }
     }
 

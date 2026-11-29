@@ -54,10 +54,19 @@ public sealed class RoomSettingsDatabaseTests
             connection.Execute("CREATE TABLE room_promotions (room_id INT PRIMARY KEY, title VARCHAR(100), description VARCHAR(255), timestamp_start DATETIME(6), timestamp_expire DATETIME(6), category_id INT)");
             var instant = new DateTimeOffset(2040, 12, 31, 23, 0, 0, TimeSpan.Zero);
             var promotion = new RoomPromotion("title", "details", 9, instant, instant.AddHours(2), TimeProvider.System);
-            promotionStore.Save(42, 8, promotion);
+
+            using (var transaction = connection.BeginTransaction()) {
+                promotionStore.Save(connection, transaction, 42, 8, promotion);
+                transaction.Commit();
+            }
+
             Assert.Equal(instant.UtcDateTime, connection.QuerySingle<DateTime>("SELECT timestamp_start FROM room_promotions"));
             Assert.Equal(instant.AddHours(2).UtcDateTime, connection.QuerySingle<DateTime>("SELECT timestamp_expire FROM room_promotions"));
-            Assert.Throws<InvalidOperationException>(() => promotionStore.Save(42, 7, promotion));
+
+            using (var transaction = connection.BeginTransaction()) {
+                Assert.Throws<InvalidOperationException>(() => promotionStore.Save(connection, transaction, 42, 7, promotion));
+            }
+
             Assert.Throws<InvalidOperationException>(() => promotionStore.Edit(42, 7, "rejected", "rejected"));
             promotionStore.Edit(42, 8, "edited", "more details");
             Assert.Equal("edited", connection.QuerySingle<string>("SELECT title FROM room_promotions"));
@@ -79,14 +88,14 @@ public sealed class RoomSettingsDatabaseTests
             Assert.Equal(255, connection.QuerySingle<int>("SELECT data2 FROM room_items_toner WHERE id=92"));
             connection.Execute("ALTER TABLE items ADD COLUMN base_item INT, ADD COLUMN user_id INT; CREATE TABLE user_presents (item_id INT PRIMARY KEY,base_id INT,extra_data TEXT); INSERT INTO items (id,room_id,extra_data,base_item,user_id) VALUES (94,42,'gift',100,8); INSERT INTO user_presents VALUES (94,201,'changed')");
             var gifts = new GiftStore(database);
-            Assert.Throws<InvalidOperationException>(() => gifts.Open(94, 8, 42, 100, new(200, "blue")));
+            Assert.Throws<InvalidOperationException>(() => gifts.Open(94, 8, 42, 100, new(200, "blue"), "blue"));
             Assert.Equal(100, connection.QuerySingle<int>("SELECT base_item FROM items WHERE id=94"));
             Assert.Equal(201, connection.QuerySingle<int>("SELECT base_id FROM user_presents WHERE item_id=94"));
             connection.Execute("UPDATE user_presents SET base_id=200,extra_data='blue' WHERE item_id=94");
-            gifts.Open(94, 8, 42, 100, new(200, "blue"));
-            Assert.Equal((200, 0, "blue"), connection.QuerySingle<(int, int, string)>("SELECT base_item,room_id,extra_data FROM items WHERE id=94"));
+            gifts.Open(94, 8, 42, 100, new(200, "blue"), "opened");
+            Assert.Equal((200, 0, "opened"), connection.QuerySingle<(int, int, string)>("SELECT base_item,room_id,extra_data FROM items WHERE id=94"));
             Assert.Equal(0, connection.QuerySingle<int>("SELECT COUNT(*) FROM user_presents WHERE item_id=94"));
-            Assert.Throws<InvalidOperationException>(() => gifts.Open(94, 8, 42, 100, new(200, "blue")));
+            Assert.Throws<InvalidOperationException>(() => gifts.Open(94, 8, 42, 100, new(200, "blue"), "blue"));
 
         }
         finally {

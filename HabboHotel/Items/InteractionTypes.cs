@@ -104,6 +104,8 @@ public static class InteractionTypes
                 return InteractionType.SnowboardSlope;
             case "snowb_jump":
                 return InteractionType.SnowboardJump;
+            case "mystery_box":
+                return InteractionType.MysteryBox;
             case "lowpool":
                 return InteractionType.Lowpool;
             case "haloweenpool":
@@ -278,6 +280,8 @@ public static class InteractionTypes
                 return InteractionType.Counter;
             case "camera_picture":
                 return InteractionType.CameraPicture;
+            case "crafting_table":
+                return InteractionType.CraftingTable;
             case "fx_provider":
                 return InteractionType.FxProvider;
             case "exchange":

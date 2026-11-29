@@ -30,14 +30,15 @@ public sealed class PacketManager : IPacketManager, IDisposable
         _logger = logger;
 
         foreach (var packet in incomingPackets) {
-            var field = typeof(ClientPacketHeader).GetField(packet.GetType().Name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
-
-            if (field == null) {
-                _logger.LogWarning("No incoming header defined for {packet}", packet.GetType().Name);
+            if (!TryGetHeader(packet.GetType(), out var header)) {
                 continue;
             }
 
-            var header = field.GetRawConstantValue() is uint id ? id : throw new InvalidOperationException($"{nameof(ClientPacketHeader)}.{field.Name} is not a packet ID constant.");
+            if (_incomingPackets.TryGetValue(header, out var existing)) {
+                _logger.LogWarning("{packet} and {existing} both claim incoming header {header}; keeping {existing}", packet.GetType().Name, existing.GetType().Name, header, existing.GetType().Name);
+                continue;
+            }
+
             _incomingPackets.Add(header, packet);
             _packetNames.Add(header, packet.GetType().Name);
 
@@ -49,6 +50,35 @@ public sealed class PacketManager : IPacketManager, IDisposable
                 _handshakePackets.Add(packet.GetType());
             }
         }
+    }
+
+    private bool TryGetHeader(Type type, out uint header)
+    {
+        var field = typeof(ClientPacketHeader).GetField(type.Name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+
+        if (field != null) {
+            header = field.GetRawConstantValue() is uint id ? id : throw new InvalidOperationException($"{nameof(ClientPacketHeader)}.{field.Name} is not a packet ID constant.");
+
+            return true;
+        }
+
+        // A plugin names its own ids, and only inside the range kept for plugins.
+        if (type.GetCustomAttribute<PacketIdAttribute>() is { } declared) {
+            if (declared.Id is >= CustomPacketRanges.PluginStart and <= CustomPacketRanges.PluginEnd) {
+                header = declared.Id;
+
+                return true;
+            }
+
+            _logger.LogWarning("{packet} declares header {header}, outside the plugin range {start}-{end}", type.Name, declared.Id, CustomPacketRanges.PluginStart, CustomPacketRanges.PluginEnd);
+        }
+        else {
+            _logger.LogWarning("No incoming header defined for {packet}", type.Name);
+        }
+
+        header = 0;
+
+        return false;
     }
 
     internal bool IsRegistered(uint header) => _incomingPackets.ContainsKey(header);

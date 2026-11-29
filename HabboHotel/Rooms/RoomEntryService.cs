@@ -12,7 +12,7 @@ public interface IRoomEntryService
     void Enter(GameClient session);
 }
 
-public sealed class RoomEntryService(IQuestManager quests, TimeProvider clock, IRoomPollService polls, IRoomWordQuizService quizzes) : IRoomEntryService
+public sealed class RoomEntryService(IQuestManager quests, TimeProvider clock, IRoomPollService polls, IRoomWordQuizService quizzes, IEnumerable<IRoomEntryListener>? listeners = null) : IRoomEntryService
 {
     public void Enter(GameClient session)
     {
@@ -71,6 +71,10 @@ public sealed class RoomEntryService(IQuestManager quests, TimeProvider clock, I
 
         polls.Offer(session);
         quizzes.Show(session);
+
+        foreach (var listener in listeners ?? []) {
+            listener.Entered(session, room);
+        }
     }
 
     internal static int RemainingFloodSeconds(DateTimeOffset now, DateTimeOffset floodUntil) =>

@@ -26,6 +26,11 @@ public static class CustomPacketRanges
     /// <summary>Ids of 65000 and above are placeholders for packets the client build does not carry.</summary>
     public const uint PlaceholderStart = 65000;
 
+    /// <summary>Ids kept for plugins, in both directions. No packet of this server uses them.</summary>
+    public const uint PluginStart = 12000;
+
+    public const uint PluginEnd = 12999;
+
     public static readonly IReadOnlyList<CustomPacketRange> All =
     [
         new("client_extensions_client", PacketRangeDirection.ClientToServer, 4080, 4099, "client_extensions"),
@@ -38,6 +43,7 @@ public static class CustomPacketRanges
         new("custom_features_high_client", PacketRangeDirection.ClientToServer, 9400, 9499, "custom_features"),
         new("catalog_tools_client", PacketRangeDirection.ClientToServer, 10000, 10099, "catalog_tools"),
         new("reward_track_tools_client", PacketRangeDirection.ClientToServer, 10100, 10199, "reward_track_tools"),
+        new("plugins_client", PacketRangeDirection.ClientToServer, PluginStart, PluginEnd, "plugins"),
         new("unreleased_habbo_client", PacketRangeDirection.ClientToServer, UnreleasedHabboFeatures.PacketRangeStart, UnreleasedHabboFeatures.PacketRangeEnd,
             UnreleasedHabboFeatures.PacketRangeFeature),
         new("client_extensions_server", PacketRangeDirection.ServerToClient, 4050, 4099, "client_extensions"),
@@ -51,6 +57,7 @@ public static class CustomPacketRanges
         new("custom_features_high_server", PacketRangeDirection.ServerToClient, 9400, 9499, "custom_features"),
         new("catalog_tools_server", PacketRangeDirection.ServerToClient, 10000, 10099, "catalog_tools"),
         new("reward_track_tools_server", PacketRangeDirection.ServerToClient, 10100, 10199, "reward_track_tools"),
+        new("plugins_server", PacketRangeDirection.ServerToClient, PluginStart, PluginEnd, "plugins"),
         new("unreleased_habbo_server", PacketRangeDirection.ServerToClient, UnreleasedHabboFeatures.PacketRangeStart, UnreleasedHabboFeatures.PacketRangeEnd,
             UnreleasedHabboFeatures.PacketRangeFeature)
     ];

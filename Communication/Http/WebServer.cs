@@ -50,13 +50,15 @@ public class WebServer : IWebServer
     private readonly WiredWebApiEndpoints? _wiredWebApi;
     private readonly FlashGamedataEndpoints? _flashGamedata;
     private readonly AirClientEndpoints? _airClient;
+    private readonly IReadOnlyList<IWebEndpoints> _plugins;
     private WebApplication? _app;
 
     public WebServer(IOptions<WebServerConfiguration> options, IBadgeRarityManager badgeRarity, ICatalogFurnidata furnidata,
         Plus.HabboHotel.Items.Wired.WebApi.IWiredWebApiService? wiredWebApi = null, IFlashGamedata? flashGamedata = null,
         IOptions<AirClientConfiguration>? airClient = null, IHandshakeRsaKeyProvider? handshakeKey = null, ISsoTicketStore? tickets = null,
-        ILauncherTokenStore? launcherTokens = null, TimeProvider? time = null)
+        ILauncherTokenStore? launcherTokens = null, TimeProvider? time = null, IEnumerable<IWebEndpoints>? plugins = null)
     {
+        _plugins = plugins?.ToList() ?? [];
         _configuration = options.Value;
         _badgeLeaderboard = new(badgeRarity);
         _furnidata = new(furnidata);
@@ -90,6 +92,10 @@ public class WebServer : IWebServer
         _furnidata.Map(app);
         _flashGamedata?.Map(app);
         _airClient?.Map(app);
+
+        foreach (var plugin in _plugins) {
+            plugin.Map(app);
+        }
 
         if (_wiredWebApi != null) {
             _wiredWebApi.Map(app);

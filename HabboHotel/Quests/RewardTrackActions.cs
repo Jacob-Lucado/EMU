@@ -40,4 +40,6 @@ public static class RewardTrackActions
     public const string CompleteTrade = "complete_trade";
     public const string RateRoom = "rate_room";
     public const string UnlockAchievement = "unlock_achievement";
+    public const string AcceptFriend = "accept_friend";
+    public const string PurchasePhoto = "purchase_photo";
 }

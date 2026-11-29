@@ -40,6 +40,7 @@ public sealed class CameraPhotoServiceTests
         var (client, sent) = HabbiconTestSupport.Client(habbo);
         var item = new InventoryItem { Id = 10, Definition = new ItemDefinition { Id = 1, Type = ItemType.Floor } };
         var achievementCalls = 0;
+        var progressed = new List<string>();
         var service = Service((method, args) =>
         {
             Assert.Equal("Purchase", method);
@@ -49,7 +50,7 @@ public sealed class CameraPhotoServiceTests
             habbo.Credits = 95;
 
             return new CameraCheckoutResult(true, Item: item);
-        }, (_, _) => { achievementCalls++; return false; });
+        }, (_, _) => { achievementCalls++; return false; }, (method, args) => { progressed.Add((string)args[1]!); return null; });
 
         service.Purchase(client, MediaId);
 
@@ -58,6 +59,7 @@ public sealed class CameraPhotoServiceTests
             ServerPacketHeader.CreditBalanceComposer, ServerPacketHeader.HabboActivityPointNotificationComposer,
             ServerPacketHeader.CameraPurchaseOKComposer }, sent.Select(packet => packet.Header));
         Assert.Equal(1, achievementCalls);
+        Assert.Equal(["purchase_photo"], progressed);
     }
 
     [Fact]

@@ -1,9 +1,10 @@
 using Plus.HabboHotel.Friends;
 using Plus.HabboHotel.GameClients;
+using Plus.HabboHotel.Quests;
 
 namespace Plus.Communication.Packets.Incoming.FriendList;
 
-internal class AcceptFriendEvent(IMessengerFriendMutationService friends) : IPacketEvent
+internal class AcceptFriendEvent(IMessengerFriendMutationService friends, IRewardTrackManager? rewards = null) : IPacketEvent
 {
     public async Task Parse(GameClient session, IIncomingPacket packet)
     {
@@ -23,7 +24,9 @@ internal class AcceptFriendEvent(IMessengerFriendMutationService friends) : IPac
         }
 
         foreach (var requestId in requestIds) {
-            await friends.AcceptRequestAsync(session.GetHabbo(), requestId);
+            if (await friends.AcceptRequestAsync(session.GetHabbo(), requestId) == null) {
+                rewards?.Progress(session, RewardTrackActions.AcceptFriend);
+            }
         }
     }
 }

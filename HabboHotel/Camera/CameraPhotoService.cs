@@ -73,6 +73,7 @@ public sealed class CameraPhotoService(ICameraService camera, ICameraCheckoutSer
             session.Send(new HabboActivityPointNotificationComposer(habbo.Duckets, 0));
             session.Send(new CameraPurchaseOKComposer());
             achievements.ProgressAchievement(session, "ACH_CameraPhotoCount", 1);
+            rewards.Progress(session, RewardTrackActions.PurchasePhoto);
         }
         catch (Exception exception) {
             logger.LogWarning(exception, "Camera purchase failed for session {SessionId}", session.Id);

@@ -5,6 +5,7 @@ using Plus.Communication.Packets.Incoming.FriendList;
 using Plus.HabboHotel.Friends;
 using Plus.HabboHotel.GameClients;
 using Plus.HabboHotel.Permissions;
+using Plus.HabboHotel.Quests;
 using Plus.HabboHotel.Users;
 using Plus.HabboHotel.Users.Messenger;
 using Xunit;
@@ -45,6 +46,17 @@ public sealed class MessengerFriendHandlerTests
         await new AcceptFriendEvent(new RecordingFriends(calls)).Parse(Session(), Packet(values));
 
         Assert.Equal(50, calls.Count);
+    }
+
+    [Fact]
+    public async Task OnlyAnAcceptedRequestCountsAsAcceptFriend()
+    {
+        var rewards = new TestRewardProgress();
+        var friends = new RecordingFriends([], refuse: 6);
+
+        await new AcceptFriendEvent(friends, rewards).Parse(Session(), Packet(2, 5, 6));
+
+        Assert.Equal([RewardTrackActions.AcceptFriend], rewards.Calls.Select(call => call.Action));
     }
 
     [Fact]
@@ -112,13 +124,13 @@ public sealed class MessengerFriendHandlerTests
         return new FlashIncomingPacket { Buffer = stream.ToArray() };
     }
 
-    private sealed class RecordingFriends(List<string> calls) : IMessengerFriendMutationService
+    private sealed class RecordingFriends(List<string> calls, int refuse = 0) : IMessengerFriendMutationService
     {
         public Task<FriendRequestError?> AcceptRequestAsync(Habbo habbo, int fromId)
         {
             calls.Add($"accept {fromId}");
 
-            return Task.FromResult<FriendRequestError?>(null);
+            return Task.FromResult<FriendRequestError?>(fromId == refuse ? FriendRequestError.NoFriendRequest : null);
         }
         public Task<FriendRequestError?> DeclineRequestAsync(Habbo habbo, int fromId)
         {

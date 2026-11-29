@@ -53,6 +53,32 @@ public sealed class RoomInteractionServiceTests
     }
 
     [Fact]
+    public void OnlyACountedVoteIsAProgressAction()
+    {
+        var (room, client, _) = Context("owner", "voter");
+        var rewards = new RecordingRewards();
+        var service = new RoomInteractionService(new RecordingStore { ResultingScore = 1 }, rewards);
+
+        service.Rate(room, client, 1);
+        service.Rate(room, client, 1);
+
+        Assert.Equal([Plus.HabboHotel.Quests.RewardTrackActions.RateRoom], rewards.Actions);
+    }
+
+    private sealed class RecordingRewards : Plus.HabboHotel.Quests.IRewardTrackManager
+    {
+        public List<string> Actions { get; } = [];
+
+        public void Progress(GameClient session, string actionType, int amount = 1) => Actions.Add(actionType);
+
+        public void SendTracks(GameClient session) { }
+
+        public Task Claim(GameClient session, string trackId, string prizeId) => Task.CompletedTask;
+
+        public void PurchasePremium(GameClient session, string trackId) { }
+    }
+
+    [Fact]
     public void RatingFailureDoesNotPublishMemoryOrPacket()
     {
         var (room, client, sent) = Context("owner", "voter");

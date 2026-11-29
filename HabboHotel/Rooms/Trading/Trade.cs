@@ -94,7 +94,8 @@ public sealed class Trade
         _instance.GetTrading().RemoveTrade(Id);
     }
 
-    public void Finish()
+    /// <summary>Hands the items over. True when the trade went through.</summary>
+    public bool Finish()
     {
         var firstHabbo = Users[0].RoomUser.GetClient()?.GetHabbo();
         var secondHabbo = Users[1].RoomUser.GetClient()?.GetHabbo();
@@ -102,7 +103,7 @@ public sealed class Trade
         if (firstHabbo == null || secondHabbo == null) {
             EndTrade(0);
 
-            return;
+            return false;
         }
 
         var firstInventory = firstHabbo.Id < secondHabbo.Id ? firstHabbo.InventoryMutationSync : secondHabbo.InventoryMutationSync;
@@ -113,7 +114,7 @@ public sealed class Trade
                 if (!ProcessItems()) {
                     EndTrade(0);
 
-                    return;
+                    return false;
                 }
 
                 foreach (var tradeUser in Users) {
@@ -130,6 +131,8 @@ public sealed class Trade
                     }
                 }
             }
+
+        return true;
     }
 
     public void RemoveTrade(int userId)

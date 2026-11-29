@@ -318,6 +318,20 @@ public sealed class DailyTaskTests
     }
 
     [Fact]
+    public void ProgressListenersHearEveryActionEvenWithoutTracks()
+    {
+        var listener = new RecordingListener();
+        var tracks = new RewardTrackManager(NullLogger<RewardTrackManager>.Instance, null!, null!, new Clock(Now, Zone), listeners: [listener]);
+        var (client, _) = HabbiconTestSupport.Client(User());
+
+        tracks.Progress(client, RewardTrackActions.Dance);
+        tracks.Progress(client, RewardTrackActions.FindHandItem, 2, "8");
+        tracks.Progress(client, RewardTrackActions.Wave, 0);
+
+        Assert.Equal([(RewardTrackActions.Dance, 1, (string?)null), (RewardTrackActions.FindHandItem, 2, "8")], listener.Calls);
+    }
+
+    [Fact]
     public void TheProductionScanHandsTheDailyTasksToTheRewardTracks()
     {
         var services = new ServiceCollection();
@@ -603,6 +617,13 @@ public sealed class DailyTaskTests
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
             targetMethod?.Name == "get_" + nameof(IGameClientManager.GetClients) ? _clients : throw new NotSupportedException(targetMethod?.Name);
+    }
+
+    private sealed class RecordingListener : IProgressListener
+    {
+        public List<(string Action, int Amount, string? Parameter)> Calls { get; } = [];
+
+        public void Progressed(GameClient session, string actionType, int amount, string? parameter) => Calls.Add((actionType, amount, parameter));
     }
 
     private sealed class RecordingDailyTasks : IDailyTaskManager

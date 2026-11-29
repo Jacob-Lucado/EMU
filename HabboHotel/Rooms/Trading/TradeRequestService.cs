@@ -3,6 +3,7 @@ using Plus.Communication.Packets;
 using Plus.Core;
 using Plus.HabboHotel.GameClients;
 using Plus.HabboHotel.Permissions;
+using Plus.HabboHotel.Quests;
 using Plus.HabboHotel.Users;
 using Plus.HabboHotel.Users.Inventory.Furniture;
 
@@ -21,7 +22,8 @@ public interface ITradeRequestService
     void RemoveItem(GameClient session, uint itemId);
 }
 
-public sealed class TradeRequestService(ITradingLockService tradingLocks, IPlannedShutdown? plannedShutdown = null) : ITradeRequestService
+public sealed class TradeRequestService(ITradingLockService tradingLocks, IPlannedShutdown? plannedShutdown = null, IRewardTrackManager? rewards = null)
+    : ITradeRequestService
 {
     private const int MaxOfferedItems = 500;
     private const int MaxOfferedLtds = 9;
@@ -180,8 +182,10 @@ public sealed class TradeRequestService(ITradingLockService tradingLocks, IPlann
         tradeUser.HasAccepted = true;
         trade.SendPacket(new TradingAcceptComposer(habbo.Id, true));
 
-        if (trade.AllAccepted) {
-            trade.Finish();
+        if (trade.AllAccepted && trade.Finish()) {
+            foreach (var client in trade.Users.Select(user => user.RoomUser.GetClient()).OfType<GameClient>()) {
+                rewards?.Progress(client, RewardTrackActions.CompleteTrade);
+            }
         }
     }
 

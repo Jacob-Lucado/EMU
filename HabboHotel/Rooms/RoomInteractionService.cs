@@ -4,6 +4,7 @@ using Plus.Communication.Packets.Outgoing.Rooms.Furni.Stickys;
 using Plus.Database;
 using Plus.HabboHotel.GameClients;
 using Plus.HabboHotel.Items;
+using Plus.HabboHotel.Quests;
 
 namespace Plus.HabboHotel.Rooms;
 
@@ -59,7 +60,7 @@ public interface IRoomInteractionService
     void UpdateSticky(Room room, GameClient session, uint itemId, string colour, string text);
 }
 
-public sealed class RoomInteractionService(IRoomInteractionStore store) : IRoomInteractionService
+public sealed class RoomInteractionService(IRoomInteractionStore store, IRewardTrackManager? rewards = null) : IRoomInteractionService
 {
     public void Rate(Room room, GameClient session, int rating)
     {
@@ -79,6 +80,8 @@ public sealed class RoomInteractionService(IRoomInteractionStore store) : IRoomI
             habbo.RatedRooms.Add(room.RoomId);
             session.Send(new RoomRatingComposer(score, false));
         }
+
+        rewards?.Progress(session, RewardTrackActions.RateRoom);
     }
 
     public void ShowSticky(Room room, GameClient session, uint itemId)

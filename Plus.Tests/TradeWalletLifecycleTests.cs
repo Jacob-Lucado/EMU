@@ -45,7 +45,7 @@ public class TradeWalletLifecycleTests
         });
         holder.Start();
         Assert.True(held.Wait(TimeSpan.FromSeconds(5)));
-        var finisher = new Thread(trade.Finish);
+        var finisher = new Thread(() => trade.Finish());
         finisher.Start();
         SpinWait.SpinUntil(() => (finisher.ThreadState & ThreadState.WaitSleepJoin) != 0, TimeSpan.FromSeconds(5));
         release.Set();

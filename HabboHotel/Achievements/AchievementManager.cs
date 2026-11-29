@@ -11,6 +11,7 @@ using Plus.HabboHotel.Users.Messenger;
 using Plus.HabboHotel.Users;
 using Plus.Core;
 using Plus.HabboHotel.Talents;
+using Plus.HabboHotel.Quests;
 
 namespace Plus.HabboHotel.Achievements;
 
@@ -22,15 +23,17 @@ public class AchievementManager : IAchievementManager, IStartable
     private readonly IBadgeManager _badgeManager;
     private readonly ITalentTrackProgressionService _talents;
     private readonly IMessengerDataLoader _messenger;
+    private readonly IProgressListener[] _listeners;
 
     public AchievementManager(IAchievementLevelFactory achievementLevelFactory, IDatabase database, IBadgeManager badgeManager, ITalentTrackProgressionService talents,
-        IMessengerDataLoader messenger)
+        IMessengerDataLoader messenger, IEnumerable<IProgressListener>? listeners = null)
     {
         _achievementLevelFactory = achievementLevelFactory;
         _database = database;
         _badgeManager = badgeManager;
         _talents = talents;
         _messenger = messenger;
+        _listeners = listeners?.ToArray() ?? [];
         Achievements = new();
     }
 
@@ -163,6 +166,11 @@ public class AchievementManager : IAchievementManager, IStartable
 
         // Only a committed level reaches friends; the friend bar shows the badge code as "earned an achievement".
         _messenger.BroadcastStatusUpdate(habbo, MessengerEventTypes.AchievementUnlocked, unlock.Badge);
+
+        // Reward tracks can't hear this: they depend on the achievements, so the listeners are told here.
+        foreach (var listener in _listeners) {
+            listener.Progressed(session, RewardTrackActions.UnlockAchievement, 1, unlock.Badge);
+        }
 
         return true;
     }

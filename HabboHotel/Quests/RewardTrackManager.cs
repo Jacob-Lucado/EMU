@@ -37,6 +37,7 @@ public sealed class RewardTrackManager : IRewardTrackManager, IStartable
     private static readonly CatalogBotPurchaseStore BotStore = new();
     private readonly IHabbiconService? _habbicons;
     private readonly IHabbiconAchievementService? _habbiconAchievements;
+    private readonly IProgressListener[] _listeners;
     private readonly object _definitions = new();
     private readonly object _gates = new();
     private readonly Dictionary<int, object> _userGates = new();
@@ -46,7 +47,7 @@ public sealed class RewardTrackManager : IRewardTrackManager, IStartable
 
     public RewardTrackManager(ILogger<RewardTrackManager> logger, IDatabase database, IBadgeManager badgeManager, TimeProvider clock,
         IDailyTaskManager? dailyTasks = null, IItemDataManager? items = null, IItemFactory? itemFactory = null, IHabbiconService? habbicons = null,
-        IHabbiconAchievementService? habbiconAchievements = null)
+        IHabbiconAchievementService? habbiconAchievements = null, IEnumerable<IProgressListener>? listeners = null)
     {
         _logger = logger;
         _database = database;
@@ -58,6 +59,7 @@ public sealed class RewardTrackManager : IRewardTrackManager, IStartable
         _itemFactory = itemFactory;
         _habbicons = habbicons;
         _habbiconAchievements = habbiconAchievements;
+        _listeners = listeners?.ToArray() ?? [];
 
         if (dailyTasks != null) {
             dailyTasks.TaskClaimed += session => Progress(session, RewardTrackActions.ClaimDailyTask);
@@ -102,6 +104,10 @@ public sealed class RewardTrackManager : IRewardTrackManager, IStartable
 
         if (habbo == null || amount < 1 || string.IsNullOrEmpty(actionType)) {
             return;
+        }
+
+        foreach (var listener in _listeners) {
+            listener.Progressed(session, actionType, amount, parameter);
         }
 
         var tracks = Snapshot();

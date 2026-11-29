@@ -31,7 +31,7 @@ public sealed class WiredChestTradeConcurrencyTests
         using var loserStarted = new ManualResetEventSlim();
         WiredChestTransferResult? result = null;
         Action chest = () => result = pair.World.Module.Move(pair.World.Client, pair.Request);
-        Action trade = pair.Trade.Finish;
+        Action trade = () => pair.Trade.Finish();
         Thread Worker(Action action, ManualResetEventSlim started) => new(() =>
         {
             started.Set();

@@ -37,4 +37,7 @@ public static class RewardTrackActions
     public const string Teleport = "teleport";
     public const string ClaimDailyTask = "claim_daily_task";
     public const string CustomWiredAction = "custom_wired_action";
+    public const string CompleteTrade = "complete_trade";
+    public const string RateRoom = "rate_room";
+    public const string UnlockAchievement = "unlock_achievement";
 }

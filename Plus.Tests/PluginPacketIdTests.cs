@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Plus.Communication.Attributes;
 using Plus.Communication.Packets;
 using Plus.Communication.Packets.Incoming;
+using Plus.Communication.Revisions;
 using Plus.HabboHotel.GameClients;
 using Xunit;
 
@@ -51,5 +52,14 @@ public class PluginPacketIdTests
     private sealed class StrayPacket : IPacketEvent
     {
         public Task Parse(GameClient session, IIncomingPacket packet) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public void PluginIdsKeepTheirIdOnTheWireInBothDirections()
+    {
+        var revision = new RevisionsCache().InternalRevision;
+
+        Assert.Equal(12000u, revision.IncomingIdToInternalIdMapping[12000]);
+        Assert.Equal(12999u, revision.InternalIdToOutgoingIdMapping[12999]);
     }
 }

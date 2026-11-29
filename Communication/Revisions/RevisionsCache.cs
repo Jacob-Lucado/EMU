@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Plus.Communication.Packets;
 using Plus.Communication.Packets.Incoming;
 using Plus.Communication.Packets.Outgoing;
 using Plus.Core;
@@ -35,10 +36,20 @@ public class RevisionsCache : IRevisionsCache, IStartable
         {
             Name = "WIN63-202611201617-120873662",
             IncomingHeaders = incomingHeaders,
-            IncomingIdToInternalIdMapping = incomingHeaders.ToDictionary(kvp => kvp.Value, kvp => kvp.Value),
+            IncomingIdToInternalIdMapping = WithPluginIds(incomingHeaders.ToDictionary(kvp => kvp.Value, kvp => kvp.Value)),
             OutgoingHeaders = outgoingHeaders,
-            InternalIdToOutgoingIdMapping = outgoingHeaders.Where(kvp => kvp.Value > 0).ToDictionary(kvp => kvp.Value, kvp => kvp.Value)
+            InternalIdToOutgoingIdMapping = WithPluginIds(outgoingHeaders.Where(kvp => kvp.Value > 0).ToDictionary(kvp => kvp.Value, kvp => kvp.Value))
         };
+    }
+
+    // Plugin packets keep their id on the wire in both directions.
+    private static Dictionary<uint, uint> WithPluginIds(Dictionary<uint, uint> mapping)
+    {
+        for (var id = CustomPacketRanges.PluginStart; id <= CustomPacketRanges.PluginEnd; id++) {
+            mapping.TryAdd(id, id);
+        }
+
+        return mapping;
     }
 
     private static Dictionary<string, uint> ReadHeaderIds(Type headers) =>

@@ -278,6 +278,8 @@ public sealed class ClubCatalogServiceTests
         public int Purchases { get; private set; }
         public DateTimeOffset? GetExpiry(int userId) => null;
 
+        public DateTimeOffset? Grant(int actorId, int userId, int days) => null;
+
         public DateTimeOffset? Purchase(Habbo habbo, ClubOffer offer, int? recipientId = null)
         {
             Purchases++;

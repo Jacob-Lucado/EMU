@@ -94,6 +94,39 @@ public class ClubMembershipService(IDatabase database, IAccessControl permission
         return expiry;
     }
 
+    public DateTimeOffset? Grant(int actorId, int userId, int days)
+    {
+        if (days is < 0 or > 36500) {
+            return null;
+        }
+
+        DateTimeOffset? expiry;
+
+        using (var connection = database.Connection()) {
+            connection.Open();
+            using var transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted);
+
+            if (connection.ExecuteScalar<int?>("SELECT id FROM users WHERE id = @userId FOR UPDATE", new { userId }, transaction) == null) {
+                return null;
+            }
+
+            var now = clock.GetUtcNow();
+            expiry = Extend(connection, transaction, userId, now, days);
+
+            if (expiry == null) {
+                return null;
+            }
+
+            connection.Execute("INSERT INTO acl_audit_log (actor_id, action, target_type, target_id, payload) VALUES (@actorId, 'club.grant', 'user', @userId, @payload)",
+                new { actorId, userId, payload = JsonSerializer.Serialize(new { days, expiry = expiry.Value.ToUnixTimeSeconds() }) }, transaction);
+            transaction.Commit();
+        }
+
+        permissions.Refresh(userId);
+
+        return expiry;
+    }
+
     // Returns null before any write when the new expiry cannot be represented.
     internal static DateTimeOffset? Extend(IDbConnection connection, IDbTransaction transaction, int userId, DateTimeOffset now, int days)
     {

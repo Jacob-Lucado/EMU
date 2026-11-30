@@ -174,6 +174,7 @@ public static class ServerPacketHeader
     public const uint ModeratorSupportTicketComposer = 2485;
     public const uint ModeratorTicketChatlogComposer = 324;
     public const uint CallForHelpPendingCallsComposer = 1811;
+    public const uint CallForHelpResultComposer = 1073;
     public const uint CfhTopicsInitComposer = 3492;
 
     // Inventory

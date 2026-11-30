@@ -161,7 +161,7 @@ public sealed class ModeratorTicketSnapshotTests
     [Fact]
     public async Task RoomReportDispatchPublishesSourceRoomAndTheLoadedRoom()
     {
-        var (client, _, disconnected) = Connect(Person(1, "Sender", roomId: 99));
+        var (client, sent, disconnected) = Connect(Person(1, "Sender", roomId: 99));
         var world = new TicketWorld();
         world.Rooms[42] = new RoomData { Id = 42 };
         await Dispatch(new SubmitNewTicketEvent(world.Service), client, ClientPacketHeader.SubmitNewTicketEvent, "help", 6, -1, 42, 0);
@@ -173,6 +173,7 @@ public sealed class ModeratorTicketSnapshotTests
         Assert.NotEqual(99u, ticket.Room?.Id);
         Assert.Equal(1, world.Submissions);
         Assert.Empty(world.UserLookups);
+        Assert.Contains(sent, packet => packet.Header == ServerPacketHeader.CallForHelpResultComposer);
         Assert.False(disconnected());
     }
 
@@ -189,7 +190,7 @@ public sealed class ModeratorTicketSnapshotTests
     [Fact]
     public async Task UserReportDispatchRejectsAMissingOnlineUser()
     {
-        var (client, _, disconnected) = Connect(Person(1, "Sender", roomId: 99));
+        var (client, sent, disconnected) = Connect(Person(1, "Sender", roomId: 99));
         var world = new TicketWorld();
         world.Rooms[42] = new RoomData { Id = 42 };
         await Dispatch(new SubmitNewTicketEvent(world.Service), client, ClientPacketHeader.SubmitNewTicketEvent, "help", 6, 8, 42, 0);
@@ -197,6 +198,7 @@ public sealed class ModeratorTicketSnapshotTests
         Assert.Empty(world.RoomLookups);
         Assert.Empty(world.Tickets);
         Assert.Equal(0, world.Submissions);
+        Assert.Equal(ServerPacketHeader.BroadcastMessageAlertComposer, Assert.Single(sent).Header);
         Assert.False(disconnected());
     }
 

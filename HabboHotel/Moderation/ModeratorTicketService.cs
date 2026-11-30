@@ -102,7 +102,9 @@ public sealed class ModeratorTicketService(IModerationManager moderation, IGameC
             else {
                 reported = users.GetById(request.ReportedUserId);
 
+                // A ticket keeps the reported player's live session, so only someone online can be reported.
                 if (reported == null) {
+                    client.SendNotification("That player is offline, so the report could not be sent. Try again when they are online.");
                     return;
                 }
 
@@ -121,6 +123,7 @@ public sealed class ModeratorTicketService(IModerationManager moderation, IGameC
                 return;
             }
 
+            client.Send(new CallForHelpResultComposer(CallForHelpResultComposer.Sent));
             clients.ModAlert("A new support ticket has been submitted!");
             Broadcast(ticket, sender.Id);
         }

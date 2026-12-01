@@ -16,6 +16,7 @@ public sealed class PacketManager : IPacketManager, IDisposable
     private readonly HashSet<Type> _handshakePackets = new();
     private readonly Dictionary<uint, IReadOnlyList<string>> _requiredPermissions = new();
     private readonly Dictionary<uint, string> _packetNames = new();
+    private readonly IIncomingPacketFilter[] _filters;
 
     /// <summary>
     ///     The maximum time a task can run for before it is considered dead
@@ -24,8 +25,9 @@ public sealed class PacketManager : IPacketManager, IDisposable
     private readonly TimeSpan _maximumRunTimeInSec; // 5 minutes in debug. 30 seconds in release.
     private readonly CancellationTokenSource _cancellationTokenSource = new();
 
-    public PacketManager(IEnumerable<IPacketEvent> incomingPackets, ILogger<PacketManager> logger)
+    public PacketManager(IEnumerable<IPacketEvent> incomingPackets, ILogger<PacketManager> logger, IEnumerable<IIncomingPacketFilter>? filters = null)
     {
+        _filters = filters?.ToArray() ?? [];
         _maximumRunTimeInSec = Debugger.IsAttached ? TimeSpan.FromMinutes(30) : TimeSpan.FromSeconds(5);
         _logger = logger;
 
@@ -111,6 +113,10 @@ public sealed class PacketManager : IPacketManager, IDisposable
 
         if (_requiredPermissions.TryGetValue(messageId, out var required) &&
             (session.GetHabbo() is not { } habbo || required.Any(key => !habbo.Access.Can(key)))) {
+            return;
+        }
+
+        if (session.GetHabbo() != null && _filters.Any(filter => !filter.Allows(session, pak))) {
             return;
         }
 

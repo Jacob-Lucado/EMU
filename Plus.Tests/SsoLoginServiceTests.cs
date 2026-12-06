@@ -25,6 +25,9 @@ using Plus.HabboHotel.Users;
 using Plus.HabboHotel.Users.Authentication;
 using Plus.HabboHotel.Users.Effects;
 using Plus.HabboHotel.Users.Process;
+using Plus.HabboHotel.Items.MysteryBoxes;
+using Plus.Plugins;
+using Plus.Tests.Plugins;
 using Xunit;
 
 namespace Plus.Tests;
@@ -123,6 +126,43 @@ public class SsoLoginServiceTests
         }
     }
 
+    [Fact]
+    public async Task PluginsHearOfALoginWhenTheClientHasAllItsWelcomePackets()
+    {
+        var events = new RecordingPluginEvents();
+        var plugins = new GamePlugins();
+        plugins.Attach(events);
+        using var world = new LoginWorld(Task.CompletedTask, plugins: plugins);
+        var (packets, calls) = (-1, -1);
+        events.Told = _ => (packets, calls) = (world.Sent.Count, world.Calls.Count);
+
+        try {
+            await world.Service.Login(world.Client, "valid");
+
+            Assert.StartsWith("login 7 ", Assert.Single(events.Seen));
+            Assert.Equal((world.Sent.Count, world.Calls.Count), (packets, calls));
+            Assert.Equal("calendar", world.Calls[^1]);
+        }
+        finally {
+            ProcessOf(world.Habbo)?.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task AFailedLoginIsNotToldToPlugins()
+    {
+        var events = new RecordingPluginEvents();
+        var plugins = new GamePlugins();
+        plugins.Attach(events);
+        var (client, _) = HabbiconTestSupport.Client(new Habbo());
+        var authenticate = Proxy<IAuthenticator>((_, _) => Task.FromResult<AuthenticationError?>(AuthenticationError.InvalidSSO));
+        var service = new SsoLoginService(authenticate, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, plugins: plugins);
+
+        await service.Login(client, "spent");
+
+        Assert.Empty(events.Seen);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -162,6 +202,39 @@ public class SsoLoginServiceTests
         const string onlineIndicator = "00000000";
         Assert.EndsWith(emptyStyle + chatSize + chatMode + bubbleWidth + scrollSpeed + onlineIndicator, Convert.ToHexString(settings.Payload));
         Assert.Equal(3 * 4 + 3 + 4 + 4 + 3 + 4 + 2 + 2 + 5 * 4, settings.Payload.Length);
+    }
+
+    [Fact]
+    public async Task LoginSendsTheMysteryBoxAndKeyColoursOfAUserWhoHasEither()
+    {
+        var store = new TestMysteryBoxStore();
+        store.Users[7] = new("blue", "red");
+        using var world = new LoginWorld(Task.CompletedTask, mysteryBoxes: new MysteryBoxService(store));
+
+        try {
+            await world.Service.Login(world.Client, "valid");
+        }
+        finally {
+            ProcessOf(world.Habbo)?.Dispose();
+        }
+
+        var keys = Assert.Single(world.Sent, packet => packet.Header == ServerPacketHeader.MysteryBoxKeysComposer);
+        Assert.Equal("0004" + Convert.ToHexString("blue"u8) + "0003" + Convert.ToHexString("red"u8), Convert.ToHexString(keys.Payload));
+    }
+
+    [Fact]
+    public async Task LoginSendsNoMysteryBoxColoursWithoutABoxOrAKey()
+    {
+        using var world = new LoginWorld(Task.CompletedTask, mysteryBoxes: new MysteryBoxService(new TestMysteryBoxStore()));
+
+        try {
+            await world.Service.Login(world.Client, "valid");
+        }
+        finally {
+            ProcessOf(world.Habbo)?.Dispose();
+        }
+
+        Assert.DoesNotContain(world.Sent, packet => packet.Header == ServerPacketHeader.MysteryBoxKeysComposer);
     }
 
     [Fact]
@@ -206,7 +279,7 @@ public class SsoLoginServiceTests
         public SsoLoginService Service { get; }
 
         public LoginWorld(Task rewards, IPlannedShutdown? plannedShutdown = null, IHabbiconService? habbicons = null,
-            IHabbiconAchievementService? habbiconAchievements = null)
+            IHabbiconAchievementService? habbiconAchievements = null, IMysteryBoxService? mysteryBoxes = null, IGamePlugins? plugins = null)
         {
             var calls = Calls;
             var habbo = Habbo = new Habbo
@@ -240,7 +313,7 @@ public class SsoLoginServiceTests
                 Proxy<IAvatarEffectService>((_, _) => ImmutableArray<AvatarEffectEntry>.Empty),
                 Proxy<IRewardTrackManager>((_, _) => { calls.Add("tracks"); return null; }),
                 Proxy<ICampaignCalendarService>((_, _) => { calls.Add("calendar"); return null; }),
-                plannedShutdown: plannedShutdown, habbicons: habbicons, habbiconAchievements: habbiconAchievements);
+                plannedShutdown: plannedShutdown, habbicons: habbicons, habbiconAchievements: habbiconAchievements, mysteryBoxes: mysteryBoxes, plugins: plugins);
         }
 
         public void Dispose() => _lifecycle.Dispose();

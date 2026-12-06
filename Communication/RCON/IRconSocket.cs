@@ -4,6 +4,6 @@ namespace Plus.Communication.RCON;
 
 public interface IRconSocket
 {
-    void Init(RconConfiguration configuration);
+    void Init(string host, int port, IEnumerable<string> allowedConnections);
     ICommandManager GetCommands();
 }

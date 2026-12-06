@@ -18,7 +18,6 @@ using Plus.HabboHotel.Achievements;
 using Plus.HabboHotel.Badges;
 using Plus.HabboHotel.Cache;
 using Plus.HabboHotel.GameClients;
-using Plus.HabboHotel.Items.MysteryBoxes;
 using Plus.HabboHotel.Moderation;
 using Plus.HabboHotel.Navigator;
 using Plus.HabboHotel.Permissions;
@@ -27,7 +26,6 @@ using Plus.HabboHotel.Quests.DailyTasks;
 using Plus.HabboHotel.Rewards;
 using Plus.HabboHotel.Users.Effects;
 using Plus.HabboHotel.Users.Process;
-using Plus.Plugins;
 
 namespace Plus.HabboHotel.Users.Authentication;
 
@@ -58,8 +56,6 @@ public sealed class SsoLoginService : ISsoLoginService
     private readonly ICampaignCalendarService _calendars;
     private readonly IBuildersClubService? _buildersClub;
     private readonly IDailyTaskManager? _dailyTasks;
-    private readonly IMysteryBoxService? _mysteryBoxes;
-    private readonly IGamePlugins? _plugins;
 
     public SsoLoginService(IAuthenticator authenticate,
         IBadgeManager badgeManager,
@@ -72,10 +68,8 @@ public sealed class SsoLoginService : ISsoLoginService
         IUserProcessFactory processFactory, IModeratorTicketService tickets, IAvatarEffectService avatarEffects, IRewardTrackManager rewardTracks, ICampaignCalendarService calendars,
         IBuildersClubService? buildersClub = null, IDailyTaskManager? dailyTasks = null,
         IPlannedShutdown? plannedShutdown = null, IHabbiconService? habbicons = null,
-        IHabbiconAchievementService? habbiconAchievements = null, IMysteryBoxService? mysteryBoxes = null, IGamePlugins? plugins = null)
+        IHabbiconAchievementService? habbiconAchievements = null)
     {
-        _plugins = plugins;
-        _mysteryBoxes = mysteryBoxes;
         _plannedShutdown = plannedShutdown;
         _habbicons = habbicons;
         _habbiconAchievements = habbiconAchievements;
@@ -125,7 +119,6 @@ public sealed class SsoLoginService : ISsoLoginService
             //SendMessage(new TalentTrackLevelComposer());
             // The Builders Club status follows the login unasked.
             _buildersClub?.SendStatus(session);
-            _mysteryBoxes?.SendKeys(session);
 
 
             foreach (var role in session.GetHabbo().Access.Roles) {
@@ -154,10 +147,6 @@ public sealed class SsoLoginService : ISsoLoginService
             // The client never asks for its daily tasks at login, yet the toolbar counts the claimable ones (DailyTasksController.updateUnseenTasks).
             _dailyTasks?.SendActive(session);
             _calendars.Present(session);
-
-            if (session.GetHabbo() is { } loggedIn) {
-                _plugins?.PlayerLoggedIn(loggedIn);
-            }
         }
         else {
             // An unanswered login leaves the client waiting forever, and a bare close makes it reconnect

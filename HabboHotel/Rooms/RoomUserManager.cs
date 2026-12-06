@@ -725,11 +725,6 @@ public partial class RoomUserManager
             }
 
             user.InternalRoomId = -1;
-
-            if (!user.IsBot && user.Stress == null) {
-                _room.Plugins?.PlayerLeftRoom(user, _room);
-            }
-
             OnRemove(user);
 
             return true;

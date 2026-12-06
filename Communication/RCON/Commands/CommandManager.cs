@@ -1,5 +1,3 @@
-using Plus.Plugins;
-
 namespace Plus.Communication.RCON.Commands;
 
 public class CommandManager : ICommandManager
@@ -8,15 +6,13 @@ public class CommandManager : ICommandManager
     /// Commands registered for use.
     /// </summary>
     private readonly Dictionary<string, IRconCommand> _commands;
-    private readonly IPluginService? _plugins;
 
     /// <summary>
     /// The default initializer for the CommandManager
     /// </summary>
-    public CommandManager(IEnumerable<IRconCommand> commands, IPluginService? plugins = null)
+    public CommandManager(IEnumerable<IRconCommand> commands)
     {
         _commands = commands.ToDictionary(command => command.Key);
-        _plugins = plugins;
     }
 
     /// <summary>
@@ -32,10 +28,6 @@ public class CommandManager : ICommandManager
 
         var parts = data.Split(Convert.ToChar(1));
 
-        if (parts.Length < 2) {
-            return false;
-        }
-
         if (_commands.TryGetValue(parts[0].ToLower(), out var command)) {
             var parameters = parts[1].Split(':');
 
@@ -45,13 +37,6 @@ public class CommandManager : ICommandManager
         return false;
     }
 
-    public IAcknowledgedRconCommand? Acknowledged(string command)
-    {
-        // A command of the hotel always wins, so a plugin cannot take its place.
-        if (_commands.TryGetValue(command, out var registered)) {
-            return registered as IAcknowledgedRconCommand;
-        }
-
-        return _plugins?.HasRconCommand(command) == true ? new PluginRconCommand(_plugins, command) : null;
-    }
+    public IAcknowledgedRconCommand? Acknowledged(string command) =>
+        _commands.TryGetValue(command, out var registered) ? registered as IAcknowledgedRconCommand : null;
 }

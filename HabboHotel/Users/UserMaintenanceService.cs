@@ -100,7 +100,6 @@ public sealed class UserMaintenanceService(IUserMaintenanceStore store, IAccount
         }
 
         habbo.Motto = motto;
-        habbo.ProfileChanged();
 
         // Outside a room there is nothing to publish; the stored motto is already the current one.
         if (!habbo.InRoom) {

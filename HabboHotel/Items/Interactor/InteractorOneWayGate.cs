@@ -73,7 +73,7 @@ public class InteractorOneWayGate(TimeProvider clock) : IFurniInteractor
 
         if (item.Definition.InteractionType == InteractionType.OneWayGate) {
             if (user.Coordinate != item.SquareInFront && user.CanWalk) {
-                user.WalkOnRequest(item.SquareInFront);
+                user.MoveTo(item.SquareInFront);
 
                 return;
             }

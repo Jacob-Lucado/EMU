@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Plus.Communication.Packets.Outgoing.Moderation;
 using Plus.HabboHotel.GameClients;
-using Plus.Plugins;
 
 namespace Plus.Core;
 
@@ -12,14 +11,12 @@ public static class ConsoleCommands
     private static IGameClientManager? _clients;
     private static IGameClientManager Clients => _clients ?? throw new InvalidOperationException("Configure console commands before use.");
     private static IPlannedShutdown? _plannedShutdown;
-    private static IPluginService? _plugins;
 
-    public static void Configure(ILoggerFactory loggerFactory, IGameClientManager clients, IPlannedShutdown? plannedShutdown = null, IPluginService? plugins = null)
+    public static void Configure(ILoggerFactory loggerFactory, IGameClientManager clients, IPlannedShutdown? plannedShutdown = null)
     {
         _logger = loggerFactory.CreateLogger(typeof(ConsoleCommands).FullName!);
         _clients = clients;
         _plannedShutdown = plannedShutdown;
-        _plugins = plugins;
     }
 
     public static void InvokeCommand(string inputData)
@@ -47,18 +44,6 @@ public static class ConsoleCommands
                         var notice = inputData.Substring(6);
                         Clients.SendPacket(new BroadcastMessageAlertComposer($"{PlusEnvironment.LanguageManager.TryGetValue("server.console.alert")}\n\n{notice}"));
                         Logger.LogInformation("Alert successfully sent.");
-                        break;
-                    }
-                case "plugins": {
-                        if (_plugins == null) {
-                            Logger.LogError("Plugins are not available.");
-                            break;
-                        }
-
-                        foreach (var line in _plugins.RunCommandAsync(parameters[1..], staff: false).GetAwaiter().GetResult()) {
-                            Logger.LogInformation("{Line}", line);
-                        }
-
                         break;
                     }
                 default: {

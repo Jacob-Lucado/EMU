@@ -239,7 +239,7 @@ public class BattleBanzai
 
                 if (item.Value == 3) {
                     user.LockedTilesCount++;
-                    _room.GetGameManager().AddPointToTeam(item.Team, 1, user);
+                    _room.GetGameManager().AddPointToTeam(item.Team, 1);
                     LockEnclosedTiles(team);
                 }
             }

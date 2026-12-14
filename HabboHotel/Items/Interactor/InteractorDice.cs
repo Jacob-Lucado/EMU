@@ -52,7 +52,7 @@ public class InteractorDice : IFurniInteractor
             }
         }
         else {
-            user.WalkOnRequest(item.SquareInFront);
+            user.MoveTo(item.SquareInFront);
         }
     }
 

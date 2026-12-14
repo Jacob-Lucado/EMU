@@ -90,7 +90,6 @@ internal class EjectAllCommand : IChatCommand
             }
 
             handler.CompleteTransfer(transfer!, item);
-            room.Plugins?.FurniPickedUp(habbo, room, item);
         }
     }
 }

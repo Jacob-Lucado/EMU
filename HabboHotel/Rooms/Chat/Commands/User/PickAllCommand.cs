@@ -87,7 +87,6 @@ internal class PickAllCommand : IChatCommand
             }
 
             handler.CompleteTransfer(transfer!, item);
-            room.Plugins?.FurniPickedUp(habbo, room, item);
         }
 
         if (handler.GetWallAndFloor.Any()) {

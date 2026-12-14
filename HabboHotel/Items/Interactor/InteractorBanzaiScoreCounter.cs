@@ -32,7 +32,7 @@ public class InteractorBanzaiScoreCounter : IFurniInteractor
         }
 
         if (hasRights) {
-            itemRoom.GetGameManager().ClearScore(item.Team);
+            itemRoom.GetGameManager().Points[Convert.ToInt32(item.Team)] = 0;
             item.LegacyDataString = "0";
             item.UpdateState();
         }

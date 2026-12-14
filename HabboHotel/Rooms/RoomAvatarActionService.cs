@@ -6,7 +6,6 @@ using Plus.HabboHotel.Quests;
 using Plus.HabboHotel.Quests.DailyTasks;
 using Plus.HabboHotel.Permissions;
 using Plus.HabboHotel.Subscriptions;
-using Plus.Plugins;
 
 namespace Plus.HabboHotel.Rooms;
 
@@ -22,7 +21,7 @@ public interface IRoomAvatarActionService
     void ApplySign(Room room, GameClient session, int signId);
 }
 
-public sealed class RoomAvatarActionService(TimeProvider clock, IQuestManager questManager, IRewardTrackManager rewards, IGamePlugins? plugins = null) : IRoomAvatarActionService
+public sealed class RoomAvatarActionService(TimeProvider clock, IQuestManager questManager, IRewardTrackManager rewards) : IRoomAvatarActionService
 {
     private static readonly TimeSpan SignDuration = TimeSpan.FromSeconds(5);
 
@@ -53,10 +52,6 @@ public sealed class RoomAvatarActionService(TimeProvider clock, IQuestManager qu
         if (!user.SetStep && x == user.X && y == user.Y) {
             user.UnIdle(atRoomTick: true);
 
-            return;
-        }
-
-        if (plugins?.PlayerWalkRequested(habbo, room, user.X, user.Y, x, y) == false) {
             return;
         }
 
@@ -142,7 +137,8 @@ public sealed class RoomAvatarActionService(TimeProvider clock, IQuestManager qu
             user.WakePending = false;
 
             if (!user.IsAsleep) {
-                user.FallAsleep(room);
+                user.IsAsleep = true;
+                room.SendPacket(new SleepComposer(user.VirtualId, true));
             }
         }
 

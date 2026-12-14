@@ -28,7 +28,9 @@ namespace Plus.HabboHotel.Rooms;
 
 public partial class RoomUserManager
 {
-    private readonly object _cycleSync = new();
+    public const int MaxStressBots = 2000;
+    private readonly object _stressSync = new();
+    private readonly Queue<(int Amount, int OwnerId, Action<string> Reply, Func<string, string>? Outfit)> _stressRequests = new();
     private readonly ConcurrentQueue<(int X, int Y, RoomUser Speaker)> _headTurnRequests = new();
     // Owned by the room tick: each turned head goes back to the body at ResetTick, if it is still Head.
     private readonly List<(int X, int Y, RoomUser Speaker)> _headTurnBatch = [];
@@ -37,6 +39,7 @@ public partial class RoomUserManager
     // The head goes back 5000 ms after the status update that showed the turn.
     private static readonly int HeadTurnTicks = (int)(TimeSpan.FromSeconds(5) / RoomCycle.Interval);
     private bool _disposed;
+    private int _nextStressBotId;
 
     private ConcurrentDictionary<int, RoomUser> _bots;
     private ConcurrentDictionary<int, RoomUser> _pets;
@@ -81,6 +84,84 @@ public partial class RoomUserManager
     internal int Visits => Volatile.Read(ref _primaryPrivateUserId);
 
     public int PetCount { get; private set; }
+
+    // Requests are bounded and applied on the cycle thread, before its user snapshot.
+    // outfit maps a gender to a look; without it every bot wears the default figure.
+    public bool QueueStressBots(int amount, int ownerId, Action<string> reply, Func<string, string>? outfit = null)
+    {
+        if (amount < 0 || amount > MaxStressBots) {
+            return false;
+        }
+
+        lock (_stressSync) {
+            if (_disposed || _stressRequests.Count >= 8) {
+                return false;
+            }
+
+            _stressRequests.Enqueue((amount, ownerId, reply, outfit));
+
+            return true;
+        }
+    }
+
+    internal void ProcessStressBots()
+    {
+        lock (_stressSync) {
+            if (_disposed || !_stressRequests.TryDequeue(out var request)) {
+                return;
+            }
+
+            var temporary = _bots.Values.Where(user => user.BotData?.IsTemporary == true).ToList();
+
+            if (request.Amount == 0) {
+                foreach (var user in temporary) {
+                    _room.GetGameMap().RemoveUserFromMap(user, user.Coordinate);
+                    RemoveBot(user.VirtualId, false);
+                }
+
+                request.Reply($"Cleared {temporary.Count} temporary stress bots.");
+                ReportStress();
+
+                return;
+            }
+
+            var others = _stressPlayers.Count + _stressHorses.Count;
+
+            if (temporary.Count + others + request.Amount > MaxStressBots) {
+                request.Reply($"This room has {temporary.Count} stress bots and {others} stress players; the limit is {MaxStressBots}. Use :stress bots clear first.");
+
+                return;
+            }
+
+            if (!StressBudget.TryHold(this, temporary.Count + others + request.Amount)) {
+                request.Reply($"The hotel-wide stress limit of {StressBudget.GlobalMax} is reached. Clear stress bots in other rooms first.");
+
+                return;
+            }
+
+            var model = _room.GetGameMap().Model;
+
+            for (var i = 0; i < request.Amount; i++) {
+                // Negative IDs cannot collide with database/inventory bots.
+                var id = --_nextStressBotId;
+                var speeches = new List<RandomSpeech> { new($"Stress bot {-id} checking room traffic.", id) };
+                var gender = request.Outfit == null || Random.Shared.Next(2) == 0 ? "M" : "F";
+                var look = request.Outfit?.Invoke(gender) ?? IFigureDataManager.DefaultFigure;
+                var bot = new RoomBot(id, _room.RoomId, "generic", "freeroam", $"Stress {-id}", "Temporary stress bot",
+                    look, model.DoorX, model.DoorY, model.DoorZ, model.DoorOrientation,
+                    0, 0, 0, 0, ref speeches, gender, 0, request.OwnerId, true, 60, false, 0)
+                { IsTemporary = true };
+                var user = DeployBot(bot, null);
+                user.AllowOverride = true;
+                // DeployBot always assigns the AI it just created.
+                user.BotAi?.OnSelfEnterRoom();
+            }
+
+            _stressOwners.Add(request.OwnerId);
+            ReportStress();
+            request.Reply($"Created {request.Amount} temporary stress bots ({temporary.Count + request.Amount}/{MaxStressBots}). Use :stress bots clear to remove them.");
+        }
+    }
 
     private void PublishSpawn(RoomUser actor)
     {
@@ -431,6 +512,8 @@ public partial class RoomUserManager
                 return;
             }
 
+            ClearStressFor(session.GetHabbo().Id);
+
             var user = GetUserList().FirstOrDefault(candidate => !candidate.IsBot && ReferenceEquals(candidate.GetClient(), session));
 
             if (user == null) {
@@ -637,16 +720,11 @@ public partial class RoomUserManager
                 ExceptionLogger.LogException(error);
             }
 
-            if (user.Temporary == null) {
+            if (user.Stress == null) {
                 _room.GetWired()?.Dispatch(new WiredRuntimeEvent(WiredEventKind.Leave) { Actor = user });
             }
 
             user.InternalRoomId = -1;
-
-            if (!user.IsBot && user.Temporary == null) {
-                _room.Plugins?.PlayerLeftRoom(user, _room);
-            }
-
             OnRemove(user);
 
             return true;
@@ -714,7 +792,7 @@ public partial class RoomUserManager
         var users = new List<RoomUser>();
 
         foreach (var entry in _users) {
-            if (!entry.Value.IsBot && entry.Value.Temporary == null) {
+            if (!entry.Value.IsBot && entry.Value.Stress == null) {
                 users.Add(entry.Value);
             }
         }
@@ -874,7 +952,7 @@ public partial class RoomUserManager
             return false;
         }
 
-        if (user.IsBot || user.Temporary != null) {
+        if (user.IsBot || user.Stress != null) {
             return true;
         }
 
@@ -910,11 +988,14 @@ public partial class RoomUserManager
 
     public void OnCycle()
     {
-        lock (_cycleSync) {
+        lock (_stressSync) {
             if (_disposed) {
                 return;
             }
 
+            ProcessStressBots();
+            ProcessStressPlayers();
+            CycleStressPlayers();
             ExpireForwardArrivalEffects();
             CycleHeadTurns();
             _room.GetGameMap().Navigation!.Executor.Tick();
@@ -1003,7 +1084,7 @@ public partial class RoomUserManager
         try {
             var isBot = user.IsBot;
 
-            if (isBot || user.Temporary != null) {
+            if (isBot || user.Stress != null) {
                 cyclegameitems = false;
             }
 
@@ -1337,15 +1418,16 @@ public partial class RoomUserManager
             return;
         }
 
-        // Match the tick's lock order: the room, then the cycle.
+        // Match the tick's room-owner -> stress-request lock order.
         lock (room.NavigationSync)
-            lock (_cycleSync) {
+            lock (_stressSync) {
                 if (_disposed) {
                     return;
                 }
 
                 _disposed = true;
-                ReleaseTemporaryAvatarsOnDispose();
+                _stressRequests.Clear();
+                ReleaseStressOnDispose();
                 DisposeUsers();
             }
     }

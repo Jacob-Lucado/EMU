@@ -1,5 +1,4 @@
 using Plus.HabboHotel.Achievements;
-using Plus.HabboHotel.Items.Plugins;
 using Plus.HabboHotel.Quests;
 using Plus.HabboHotel.Users;
 
@@ -40,11 +39,6 @@ public sealed class ItemInteractorFactory(
             return new InteractorWiredAntenna(new InteractorGenericSwitch(quests, rewards));
         }
 
-        // A plugin interaction is looked up by name on every use, so a furni of a plugin that is gone is a plain furni again.
-        if (PluginFurni.TryGetInteraction(item.Definition.InteractionName, out var interaction)) {
-            return new InteractorPlugin(item, interaction, new InteractorGenericSwitch(quests, rewards));
-        }
-
         return item.Definition.InteractionType switch
         {
             InteractionType.IceSkates or InteractionType.IceTagPole => new InteractorIceTag(),
@@ -82,8 +76,6 @@ public sealed class ItemInteractorFactory(
             InteractionType.CrackableEgg => new InteractorCrackable(achievements),
             InteractionType.Skateboard => new InteractorSkateboard(achievements),
             InteractionType.CameraPicture => new InteractorCameraPicture(),
-            InteractionType.CraftingTable => new InteractorCraftingTable(),
-            InteractionType.MysteryBox => new InteractorMysteryBox(),
             InteractionType.EffectBox => new InteractorEffectBox(redemptions, timeProvider),
             _ => new InteractorGenericSwitch(quests, rewards)
         };

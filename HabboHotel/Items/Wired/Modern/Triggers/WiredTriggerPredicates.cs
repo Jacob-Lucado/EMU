@@ -1,5 +1,4 @@
 using Plus.HabboHotel.Items.Wired.Configuration;
-using Plus.HabboHotel.Items.Wired.Runtime;
 
 namespace Plus.HabboHotel.Items.Wired.Modern.Triggers;
 
@@ -10,7 +9,7 @@ public static class WiredTriggerPredicates
         string.IsNullOrWhiteSpace(config.Text)
         || string.Equals(config.Text.Trim(), name, StringComparison.OrdinalIgnoreCase);
 
-    public static bool MatchesChat(WiredConfiguration config, string? message, WiredChatType chatType, bool isOwner)
+    public static bool MatchesChat(WiredConfiguration config, string? message, bool isOwner)
     {
         if (Param(config, 2) == 1 && !isOwner) {
             return false;
@@ -21,7 +20,7 @@ public static class WiredTriggerPredicates
 
         return Param(config, 0) switch
         {
-            2 => text.Length != 0 || chatType == WiredChatType.Whisper,
+            2 => text.Length != 0,
             1 => keyword.Length != 0 && string.Equals(message, keyword, StringComparison.OrdinalIgnoreCase),
             _ => keyword.Length != 0 && text.Contains(keyword, StringComparison.OrdinalIgnoreCase)
         };

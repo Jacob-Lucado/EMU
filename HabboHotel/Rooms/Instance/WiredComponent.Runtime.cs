@@ -63,7 +63,7 @@ public partial class WiredComponent
         TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), Settings.ExplicitTimeZone ?? TimeZoneInfo.Utc);
     private IWiredConfigurationStore ConfigurationStore => _configurationStore;
     public WiredRoomVariables Variables => (_variables ??= new(() => new(_room,
-        _database, _clock, builtinRead: ReadBuiltin, builtinWrite: WriteBuiltin, stateChanged: PublishBuiltinStateChanged, travelStore: _travelStore, quests: _quests)
+        _database, _clock, builtinRead: ReadBuiltin, builtinWrite: WriteBuiltin, stateChanged: PublishBuiltinStateChanged, travelStore: _travelStore, quests: _quests, questProgress: _questProgress)
     { TimeZone = () => EffectiveTimeZone })).Value;
 
     // Returns a detached concrete candidate. Registration and persistence belong to the loader/publisher.
@@ -83,7 +83,10 @@ public partial class WiredComponent
         IWiredConfiguredItem? box = null;
         WiredConfiguration? defaults = null;
 
-        if (WiredChestBox.Names.Contains(descriptor.CanonicalName)) {
+        if (descriptor.Plugin != null) {
+            box = CreatePluginBox(item, descriptor);
+        }
+        else if (WiredChestBox.Names.Contains(descriptor.CanonicalName)) {
             box = WiredChestBox.Create(_room, item, descriptor, Chests);
         }
         else if (descriptor.Category == WiredBoxCategory.Selector && WiredSelectorModule.Names.Contains(descriptor.CanonicalName)) {

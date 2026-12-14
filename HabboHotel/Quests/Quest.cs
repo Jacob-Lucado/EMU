@@ -3,7 +3,8 @@ namespace Plus.HabboHotel.Quests;
 public class Quest
 {
     public Quest(int id, string category, int number, QuestType goalType, int goalData, string name,
-        int reward, string dataBit, int rewardType, DateTimeOffset? unlocksAt, DateTimeOffset? locksAt)
+        int reward, string dataBit, int rewardType, DateTimeOffset? unlocksAt, DateTimeOffset? locksAt,
+        string chainCode = Quest.MainChain, int sortOrder = 1)
     {
         Id = id;
         Category = category;
@@ -16,7 +17,11 @@ public class Quest
         RewardType = rewardType;
         UnlocksAt = unlocksAt?.ToUniversalTime();
         LocksAt = locksAt?.ToUniversalTime();
+        ChainCode = chainCode;
+        SortOrder = sortOrder;
     }
+
+    public const string MainChain = "MAIN_CHAIN";
 
     public int Id { get; }
     public string Category { get; }
@@ -29,18 +34,14 @@ public class Quest
     public int RewardType { get; }
     public DateTimeOffset? UnlocksAt { get; }
     public DateTimeOffset? LocksAt { get; }
+    public string ChainCode { get; }
+    public int SortOrder { get; }
 
     public string ActionName => QuestTypeUtillity.GetString(GoalType);
 
     public bool IsEndedAt(DateTimeOffset now) => LocksAt is { } locksAt && now >= locksAt;
 
-    public bool IsCompleted(int progress)
-    {
-        switch (GoalType) {
-            default:
-                return progress >= GoalData;
-            case QuestType.ExploreFindItem:
-                return progress >= 1;
-        }
-    }
+    public int CompletionProgress => GoalType == QuestType.ExploreFindItem ? 1 : GoalData;
+
+    public bool IsCompleted(int progress) => progress >= CompletionProgress;
 }

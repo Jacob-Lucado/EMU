@@ -140,5 +140,7 @@ public enum InteractionType
     Recolorable,
     EffectBox,
     SnowboardSlope,
-    SnowboardJump
+    SnowboardJump,
+    CraftingTable,
+    MysteryBox
 }

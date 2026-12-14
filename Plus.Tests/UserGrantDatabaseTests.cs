@@ -368,6 +368,21 @@ public sealed class UserGrantDatabaseTests : IDisposable
     }
 
     [RconGrantDatabaseFact]
+    public async Task AnOfflineSeasonalCurrencyIsWrittenToItsOwnRowAndNeverGoesBelowZero()
+    {
+        var maintenance = Maintenance();
+
+        Assert.Equal(GrantOutcome.Ok, (await maintenance.GiveCurrency(User, 104, 25)).Code);
+        Assert.Equal(25, Scalar("SELECT amount FROM user_currencies WHERE user_id = 962001 AND type = 104"));
+        Assert.Equal(GrantOutcome.InsufficientBalance, (await maintenance.TakeCurrency(User, 104, 26)).Code);
+        Assert.Equal(GrantOutcome.Ok, (await maintenance.TakeCurrency(User, 104, 20)).Code);
+        Assert.Equal(5, Scalar("SELECT amount FROM user_currencies WHERE user_id = 962001 AND type = 104"));
+        Assert.Equal(10, Scalar("SELECT amount FROM user_currencies WHERE user_id = 962001 AND type = 0"));
+        Assert.Equal(GrantOutcome.UserNotFound, (await maintenance.GiveCurrency(962999, 104, 1)).Code);
+        Assert.Equal(GrantOutcome.InvalidPayload, (await maintenance.GiveCurrency(User, -2, 1)).Code);
+    }
+
+    [RconGrantDatabaseFact]
     public async Task BadgesFollowTheDatabaseDefinitionsAndOnlyLeaveOfflineAccounts()
     {
         var service = Service();
@@ -385,6 +400,36 @@ public sealed class UserGrantDatabaseTests : IDisposable
         Online(User, 100);
         Assert.Equal(GrantOutcome.UserOnline, (await service.TakeBadge(User, "RCONOWN")).Code);
         Assert.Equal(1, Scalar("SELECT COUNT(*) FROM user_badges WHERE user_id = 962001 AND badge_id = 'RCONOWN'"));
+    }
+
+    [RconGrantDatabaseFact]
+    public async Task ABadgeIsTakenAlsoFromTheSessionOfAPlayerWhoIsOnline()
+    {
+        var service = Service();
+        Sql("INSERT INTO user_badges (user_id, badge_id, badge_slot) VALUES (962001, 'RCONT1', 0)");
+        Assert.Contains("\"removed\":true", JsonSerializer.Serialize((await service.TakeBadgeFromSession(User, "RCONT1")).Result));
+        Assert.Equal(0, Scalar("SELECT COUNT(*) FROM user_badges WHERE user_id = 962001 AND badge_id = 'RCONT1'"));
+
+        var (habbo, first) = Online(User, 100);
+        _clients.UnregisterClient(first, User, habbo.Username);
+        habbo.Inventory = new Plus.HabboHotel.Users.Inventory.InventoryComponent
+        {
+            Badges = new(new() { ["RCONOWN"] = new Plus.HabboHotel.Users.Badges.Badge("RCONOWN", 1) }),
+        };
+        var (client, sent) = HabbiconTestSupport.Client(habbo);
+        habbo.Client = client;
+        _clients.RegisterClient(client, User, habbo.Username);
+
+        var taken = await service.TakeBadgeFromSession(User, "rconown");
+
+        Assert.Equal(GrantOutcome.Ok, taken.Code);
+        Assert.Contains("\"removed\":true", JsonSerializer.Serialize(taken.Result));
+        Assert.Equal(0, Scalar("SELECT COUNT(*) FROM user_badges WHERE user_id = 962001 AND badge_id = 'RCONOWN'"));
+        Assert.Empty(habbo.Inventory.Badges.Badges);
+        Assert.Contains(sent, packet => packet.Header == Plus.Communication.Packets.Outgoing.ServerPacketHeader.BadgesComposer);
+        Assert.Contains("\"removed\":false", JsonSerializer.Serialize((await service.TakeBadgeFromSession(User, "RCONOWN")).Result));
+        Assert.Equal(GrantOutcome.UserNotFound, (await service.TakeBadgeFromSession(962999, "RCONOWN")).Code);
+        Assert.Equal(GrantOutcome.UserOnline, (await service.TakeBadge(User, "RCONOWN")).Code);
     }
 
     [RconGrantDatabaseFact]

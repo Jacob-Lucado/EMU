@@ -15,6 +15,7 @@ using Plus.HabboHotel.Rooms.Games.Freeze;
 using Plus.HabboHotel.Rooms.Games.Teams;
 using Plus.HabboHotel.Rooms.PathFinding;
 using Plus.Utilities;
+using Plus.Plugins;
 
 namespace Plus.HabboHotel.Rooms;
 
@@ -200,12 +201,12 @@ public class RoomUser
 
     public bool IsPet => IsBot && BotData.IsPet;
 
-    /// <summary>Set only for a :stress player: a player avatar that has no session.</summary>
-    internal StressPlayer? Stress { get; init; }
+    /// <summary>Set only for a temporary player avatar of a plugin: a player avatar that has no session.</summary>
+    internal TemporaryAvatar? Temporary { get; init; }
 
-    // A bot or stress player has no effects component; its effect is the last one sent for it.
+    // A bot or temporary player has no effects component; its effect is the last one sent for it.
     private int _botEffect;
-    public int CurrentEffect => IsBot || Stress != null ? _botEffect : GetClient()?.GetHabbo()?.Effects?.CurrentEffect ?? 0;
+    public int CurrentEffect => IsBot || Temporary != null ? _botEffect : GetClient()?.GetHabbo()?.Effects?.CurrentEffect ?? 0;
 
 
     public bool IsDancing
@@ -234,7 +235,7 @@ public class RoomUser
     {
         get
         {
-            if (IsBot || Stress != null) {
+            if (IsBot || Temporary != null) {
                 return false;
             }
 
@@ -449,6 +450,14 @@ public class RoomUser
         }
     }
 
+    /// <summary>Puts the avatar to sleep and shows it to the room.</summary>
+    internal void FallAsleep(Room room)
+    {
+        IsAsleep = true;
+        room.SendPacket(new SleepComposer(VirtualId, true));
+        room.Plugins?.PlayerIdleChanged(this, room, true);
+    }
+
     private void WakeUp(Room room)
     {
         WakePending = false;
@@ -459,6 +468,7 @@ public class RoomUser
 
         IsAsleep = false;
         room.SendPacket(new SleepComposer(VirtualId, false));
+        room.Plugins?.PlayerIdleChanged(this, room, false);
         room.GetWired().Dispatch(new(WiredEventKind.AvatarAction) { Actor = this, Action = (int)WiredAvatarAction.Awake });
     }
 
@@ -473,14 +483,14 @@ public class RoomUser
     {
         var room = GetRoom();
 
-        if (room == null || !IsBot && Stress == null || IsPet && room.Behavior.MuteAllPets) {
+        if (room == null || !IsBot && Temporary == null || IsPet && room.Behavior.MuteAllPets) {
             return;
         }
 
-        var style = IsPet ? 0 : Stress != null || colour != 0 ? colour : 2;
+        var style = IsPet ? 0 : Temporary != null || colour != 0 ? colour : 2;
 
         room.SendChat(receiver => new ChatComposer(VirtualId, message, 0, style, receiver),
-            user => user.GetClient()?.GetHabbo() is { } habbo && (Stress != null || !(IsPet ? habbo.AllowPetSpeech : habbo.AllowBotSpeech)));
+            user => user.GetClient()?.GetHabbo() is { } habbo && (Temporary != null || !(IsPet ? habbo.AllowPetSpeech : habbo.AllowBotSpeech)));
 
         if (!IsPet) {
             room.GetRoomUserManager().TurnHeadsToward(this);
@@ -569,7 +579,7 @@ public class RoomUser
             return;
         }
 
-        if (room.GetWired().TriggerEvent(WiredBoxType.TriggerUserSays, habbo, message, colour, shout)) {
+        if (room.GetWired().TriggerEvent(WiredBoxType.TriggerUserSays, habbo, message, colour, shout ? WiredChatType.Shout : WiredChatType.Talk)) {
             room.GetWired().FinishSpeech();
 
             return;
@@ -639,6 +649,7 @@ public class RoomUser
             }
         }
 
+        room.Plugins?.PlayerChatted(habbo, room, message, shout ? PluginChatKind.Shout : PluginChatKind.Talk);
         room.GetWired().FinishSpeech();
     }
 
@@ -666,6 +677,7 @@ public class RoomUser
     // Walks to the item's approach tile; under v2 with approach_auto_interact the arrival starts the interaction.
     public void ApproachItem(Item item, int actionKind, Point? approachTile = null)
     {
+        ApproachRequests++;
         var room = GetRoom();
 
         if (room == null) {
@@ -673,6 +685,10 @@ public class RoomUser
         }
 
         var front = approachTile ?? item.SquareInFront;
+
+        if (!MayWalkTo(front.X, front.Y)) {
+            return;
+        }
 
         if (!IsBot && !TeleportEnabled && room.GetGameMap()?.Navigation is { Settings.ApproachAutoInteract: true } navigation
             && navigation.DescribeApproach(item, actionKind) is { } approach) {
@@ -682,6 +698,22 @@ public class RoomUser
             MoveTo(front);
         }
     }
+
+    /// <summary>Counts the clicks that sent the avatar to a furni, so a use can tell such a click from a use.</summary>
+    internal int ApproachRequests { get; private set; }
+
+    /// <summary>Starts a walk that the player asked for with a click on a furni. A plugin may stop it, like a walk to a clicked tile.</summary>
+    public void WalkOnRequest(Point target)
+    {
+        ApproachRequests++;
+
+        if (MayWalkTo(target.X, target.Y)) {
+            MoveTo(target);
+        }
+    }
+
+    private bool MayWalkTo(int x, int y) =>
+        IsBot || GetRoom() is not { Plugins: { } plugins } room || GetClient()?.GetHabbo() is not { } habbo || plugins.PlayerWalkRequested(habbo, room, X, Y, x, y);
 
     public void MoveTo(int x, int y, MoveOrigin origin, MoveFlags flags = MoveFlags.None)
     {
@@ -844,7 +876,7 @@ public class RoomUser
             return;
         }
 
-        if (IsBot || Stress != null) {
+        if (IsBot || Temporary != null) {
             _botEffect = effectId;
             room.SendPacket(new AvatarEffectComposer(VirtualId, effectId, delay));
 

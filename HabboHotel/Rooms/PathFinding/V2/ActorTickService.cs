@@ -1,6 +1,5 @@
 using System.Drawing;
 using Plus.HabboHotel.Items;
-using Plus.Communication.Packets.Outgoing.Rooms.Avatar;
 
 namespace Plus.HabboHotel.Rooms.PathFinding;
 
@@ -23,9 +22,8 @@ public sealed class ActorTickService(Room room)
         // A sign lasts its own time while the avatar stands still too.
         room.GetRoomUserManager().UpdateSignStatus(actor);
 
-        if (!actor.IsBot && !actor.IsAsleep && room.Behavior.IdleSleepTicks is { } sleepTicks && actor.IdleTime >= sleepTicks) {
-            actor.IsAsleep = true;
-            room.SendPacket(new SleepComposer(actor.VirtualId, true));
+        if (!actor.IsBot && actor.Temporary == null && !actor.IsAsleep && room.Behavior.IdleSleepTicks is { } sleepTicks && actor.IdleTime >= sleepTicks) {
+            actor.FallAsleep(room);
         }
 
         if (actor.CarryItemId > 0 && --actor.CarryTimer <= 0) {

@@ -10,6 +10,7 @@ using Plus.Core.Settings;
 using Plus.HabboHotel.Users;
 using Plus.HabboHotel.Items;
 using Plus.HabboHotel.Items.Interactor;
+using Plus.HabboHotel.Items.Plugins;
 using Plus.HabboHotel.Items.Wired;
 using Plus.HabboHotel.Items.Wired.Runtime;
 using Plus.HabboHotel.Items.Wired.Configuration;
@@ -40,12 +41,14 @@ public partial class WiredComponent : IWiredRuntimeOperations
     private readonly IAccessControl _access;
     private readonly IItemTravelStore _travelStore;
     private readonly Plus.HabboHotel.Quests.IQuestManager? _quests;
+    private readonly Plus.HabboHotel.Quests.IQuestProgressService? _questProgress;
     private readonly Action<WiredModernAction> _bindMovementPublication;
 
     public WiredComponent(Room instance, ILogger logger, TimeProvider clock, ISettingsManager settings, IWiredRoomSettingsFactory settingsFactory,
         IWiredConfigurationStore configurationStore, IDatabase database, IWiredRewardService rewardService,
         IBotManagementStore botStore, IGameClientManager clients, IGroupManager groups, IItemDataManager definitions,
-        ICommandManager commands, IAccessControl access, IItemTravelStore travelStore, Plus.HabboHotel.Quests.IQuestManager? quests = null) //, RoomItem Items)
+        ICommandManager commands, IAccessControl access, IItemTravelStore travelStore, Plus.HabboHotel.Quests.IQuestManager? quests = null,
+        Plus.HabboHotel.Quests.IQuestProgressService? questProgress = null) //, RoomItem Items)
     {
         _room = instance;
         _counters = new(observeTransition: ObserveClock, gameTransition: ControlGameTimer,
@@ -64,6 +67,7 @@ public partial class WiredComponent : IWiredRuntimeOperations
         _access = access;
         _travelStore = travelStore;
         _quests = quests;
+        _questProgress = questProgress;
         Settings = settingsFactory.Create(instance);
         _engine = new(
             () => (long)Stopwatch.GetElapsedTime(0).TotalMilliseconds,
@@ -110,7 +114,8 @@ public partial class WiredComponent : IWiredRuntimeOperations
             // This add-on only installs a deferred formatter; the message action performs the reads/output.
             || box is WiredVariableAddonBox { Descriptor.CanonicalName: "wf_xtra_text_output_variable" }
             || box.GetType() == typeof(Plus.HabboHotel.Items.Wired.Modern.Triggers.WiredModernTrigger)
-            || box is Plus.HabboHotel.Items.Wired.Modern.Triggers.WiredModernTimedTrigger;
+            || box is Plus.HabboHotel.Items.Wired.Modern.Triggers.WiredModernTimedTrigger
+            || box is Plus.HabboHotel.Items.Wired.Plugins.WiredPluginCondition or Plus.HabboHotel.Items.Wired.Plugins.WiredPluginTrigger;
         _engine.PublicationObserverIsSilent = evt => evt.Kind != WiredEventKind.Leave;
         // This concrete flush seals from each drained snapshot before publishing its work.
         _engine.PublicationFlushIsSilent = () => true;
@@ -120,7 +125,8 @@ public partial class WiredComponent : IWiredRuntimeOperations
         // The hidden message is echoed to its speaker as a whisper, after the stack's flash and its messages.
         _engine.SpeechHidden = evt =>
         {
-            if (evt.Actor?.GetClient() is not { } client) {
+            // The chat service echoes a hidden whisper, because Wired never holds its words.
+            if (evt.ChatType == WiredChatType.Whisper || evt.Actor?.GetClient() is not { } client) {
                 return;
             }
 
@@ -454,14 +460,23 @@ public partial class WiredComponent : IWiredRuntimeOperations
         var oldItems = before.DistinctBy(x => x.Id).ToDictionary(x => x.Id);
         var newItems = after.DistinctBy(x => x.Id).ToDictionary(x => x.Id);
 
+        // Only plugin interactions hear of Wired walks, so the hotel's own interactions keep their behaviour.
         foreach (var item in oldItems.Values.Where(x => !newItems.ContainsKey(x.Id)).OrderBy(x => x.GetZ).ThenBy(x => x.Id)) {
             if (ReferenceEquals(_room.GetRoomItemHandler().GetItem(item.Id), item)) {
+                if (PluginFurni.Serves(item)) {
+                    item.Interactor.OnWalkOff(actor);
+                }
+
                 item.UserWalksOffFurni(actor);
             }
         }
 
         foreach (var item in newItems.Values.Where(x => !oldItems.ContainsKey(x.Id)).OrderBy(x => x.GetZ).ThenBy(x => x.Id)) {
             if (ReferenceEquals(_room.GetRoomItemHandler().GetItem(item.Id), item)) {
+                if (PluginFurni.Serves(item)) {
+                    item.Interactor.OnWalkOn(actor);
+                }
+
                 item.UserWalksOnFurni(actor);
             }
         }
@@ -650,7 +665,7 @@ public partial class WiredComponent : IWiredRuntimeOperations
             EventItem = arguments.OfType<Item>().FirstOrDefault(),
             Message = kind == WiredEventKind.Speech ? arguments.OfType<string>().FirstOrDefault() ?? "" : "",
             ChatStyle = kind == WiredEventKind.Speech ? arguments.OfType<int>().FirstOrDefault() : 0,
-            ChatType = kind == WiredEventKind.Speech && arguments.OfType<bool>().FirstOrDefault() ? 1 : 0
+            ChatType = kind == WiredEventKind.Speech ? arguments.OfType<WiredChatType>().FirstOrDefault() : WiredChatType.Talk
         };
 
         if (kind is WiredEventKind.GameStart or WiredEventKind.GameEnd) {
@@ -1049,17 +1064,21 @@ public partial class WiredComponent : IWiredRuntimeOperations
         }
 
         UpdateClickEnvironment(item.Item.Id, item);
+        CountPluginTrigger(item, 1);
 
         return true;
     });
 
     public bool TryRemove(uint itemId) => _engine.Mutate(() =>
     {
+        _engine.TryGet(itemId, out var box);
+
         if (!_engine.Remove(itemId)) {
             return false;
         }
 
         UpdateClickEnvironment(itemId);
+        CountPluginTrigger(box, -1);
 
         return true;
     });
@@ -1074,6 +1093,7 @@ public partial class WiredComponent : IWiredRuntimeOperations
 
         WiredTemporaryEffects.For(_room).Clear();
         _engine.Clear();
+        ForgetPluginTriggers();
         _selectorState.Reset();
         WiredBotTargets.For(_room).Clear();
         WiredProjectileFlights.For(_room).Clear();

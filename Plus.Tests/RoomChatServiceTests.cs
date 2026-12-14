@@ -11,7 +11,9 @@ using Plus.HabboHotel.Habbicons;
 using Plus.Communication.Packets.Outgoing;
 using Plus.HabboHotel.Items;
 using Plus.HabboHotel.Items.DataFormat;
+using Plus.HabboHotel.Items.Wired;
 using Plus.HabboHotel.Items.Wired.Configuration;
+using Plus.HabboHotel.Items.Wired.Runtime;
 using Plus.HabboHotel.Items.Wired.Modern.Actions;
 using Plus.HabboHotel.Moderation;
 using Plus.HabboHotel.Quests;
@@ -21,6 +23,8 @@ using Plus.HabboHotel.Rooms.Chat.Commands;
 using Plus.HabboHotel.Rooms.Chat.Filter;
 using Plus.HabboHotel.Rooms.Chat.Logs;
 using Plus.HabboHotel.Rooms.Chat.Styles;
+using Plus.Plugins;
+using Plus.Tests.Plugins;
 using Plus.HabboHotel.Rooms.Games.Teams;
 using Plus.HabboHotel.Rooms.Instance;
 using Plus.HabboHotel.Users;
@@ -225,6 +229,117 @@ public sealed class RoomChatServiceTests
         Assert.Equal(kept, System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(4, 2)));
     }
 
+    // A whisper is cleaned and cut to 200 characters like talk, before the word filter, the chat log or a user sees it.
+    [Fact]
+    public async Task AWhisperIsCleanedAndCutLikeTalkBeforeItIsFilteredLoggedOrSent()
+    {
+        var world = new World();
+        var kept = "A" + new string('B', 199);
+
+        await world.Service.Whisper(world.Sender, "Bob A\u0001" + new string('B', 298), 2);
+
+        Assert.Equal(kept, Assert.Single(world.Filter.Checked));
+        Assert.Equal($"<Whisper to Bob>: {kept}", Assert.Single(world.Logs.Entries).Message);
+        Assert.Equal(kept, Message(Assert.Single(world.SenderPackets)));
+        Assert.Equal(kept, Message(Assert.Single(world.RecipientPackets)));
+    }
+
+    // Wired never reads the words of a whisper. A whisper reaches Wired as an empty whisper, so a keyword cannot match it.
+    [Fact]
+    public async Task AWhisperReachesWiredAsAnEmptyWhisper()
+    {
+        var world = new World();
+        var seen = world.ObserveWiredEvents();
+
+        await world.Service.Whisper(world.Sender, "Bob secret words", 0);
+
+        var speech = Assert.Single(seen, evt => evt.Kind == WiredEventKind.Speech);
+        Assert.Equal("", speech.Message);
+        Assert.Equal(WiredChatType.Whisper, speech.ChatType);
+    }
+
+    // A keyword or exact Says Something trigger does not fire on a whisper, so the recipient still gets it.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task AKeywordTriggerDoesNotFireOnAWhisper(int mode)
+    {
+        var world = new World();
+        world.AddHiddenSpeechTrigger("hello", mode);
+        Set(world.SenderUser, "_chatEmotions", new TestChatEmotions());
+
+        await world.Service.Whisper(world.Sender, "Bob hello", 0);
+
+        Assert.Equal("hello", Message(Assert.Single(world.SenderPackets)));
+        Assert.Equal("hello", Message(Assert.Single(world.RecipientPackets)));
+    }
+
+    // `users.username` holds at most 125 characters. A longer target name matches nobody and the whisper is dropped before anything sees it.
+    [Theory]
+    [InlineData(126, " hello")]
+    [InlineData(65534, " ")]
+    public async Task AWhisperToANameLongerThanAnyUsernameIsDropped(int length, string rest)
+    {
+        var world = new World();
+
+        await world.Service.Whisper(world.Sender, new string('B', length) + rest, 2);
+
+        Assert.Empty(world.Logs.Entries);
+        Assert.Empty(world.Filter.Checked);
+        Assert.Empty(world.SenderPackets);
+        Assert.Empty(world.RecipientPackets);
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(125)]
+    public async Task AWhisperToAnUnknownNameAsLongAsAUsernameIsLogged(int length)
+    {
+        var world = new World();
+        var name = new string('B', length);
+
+        await world.Service.Whisper(world.Sender, name + " hello", 2);
+
+        Assert.Equal($"<Whisper to {name}>: hello", Assert.Single(world.Logs.Entries).Message);
+        Assert.Equal("hello", Message(Assert.Single(world.SenderPackets)));
+    }
+
+    [Fact]
+    public async Task AWhisperReachesARecipientWithAThirtyCharacterName()
+    {
+        var world = new World();
+        var name = new string('B', 30);
+        world.Recipient.GetHabbo().Username = name;
+
+        await world.Service.Whisper(world.Sender, name + " hello", 2);
+
+        Assert.Equal($"<Whisper to {name}>: hello", Assert.Single(world.Logs.Entries).Message);
+        Assert.Equal("hello", Message(Assert.Single(world.SenderPackets)));
+        Assert.Equal("hello", Message(Assert.Single(world.RecipientPackets)));
+    }
+
+    // The target name is cleaned like the message, so it cannot add a line to the chat log.
+    [Theory]
+    [InlineData("Bo\u0001b", "Bob", true)]
+    [InlineData("Bob\r\n[12:00]", "Bob  [12:00]", false)]
+    public async Task AWhisperTargetNameIsCleanedBeforeItIsLoggedOrMatched(string name, string cleaned, bool delivered)
+    {
+        var world = new World();
+
+        await world.Service.Whisper(world.Sender, name + " hello", 2);
+
+        Assert.Equal($"<Whisper to {cleaned}>: hello", Assert.Single(world.Logs.Entries).Message);
+        Assert.Equal("hello", Message(Assert.Single(world.SenderPackets)));
+        Assert.Equal(delivered ? 1 : 0, world.RecipientPackets.Count);
+    }
+
+    private static string Message((uint Header, byte[] Payload) packet)
+    {
+        var length = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(packet.Payload.AsSpan(4, 2));
+
+        return Encoding.UTF8.GetString(packet.Payload, 6, length);
+    }
+
     // Room chat packets: i32 virtual id, string message, i32 gesture, i32 bubble style.
     private static int Bubble((uint Header, byte[] Payload) packet)
     {
@@ -283,8 +398,8 @@ public sealed class RoomChatServiceTests
         }
     }
 
-    // A whisper fires a Says Something trigger like a spoken line does, whoever it is addressed to. A hidden message is not delivered to its
-    // recipient and the speaker gets one whisper echo. The "disable whispering to Wired" preference changes nothing.
+    // A whisper fires a Match All Text trigger, whoever it is addressed to. A hidden message is not delivered to its recipient and the
+    // speaker gets one whisper echo. The "disable whispering to Wired" preference changes nothing.
     [Theory]
     [InlineData("Bob", false)]
     [InlineData("Bob", true)]
@@ -294,7 +409,7 @@ public sealed class RoomChatServiceTests
     public async Task AWhisperFiresASaysSomethingTriggerAndHidesTheMessage(string target, bool whisperDisabled)
     {
         var world = new World();
-        world.AddHiddenSpeechTrigger("hello");
+        world.AddHiddenSpeechTrigger("", MatchAllText);
         Set(world.SenderUser, "_chatEmotions", new TestChatEmotions());
         world.Sender.GetHabbo().WiredPreferences = new(false, false, false, whisperDisabled, false, "");
 
@@ -313,7 +428,7 @@ public sealed class RoomChatServiceTests
     public async Task AWhisperThatATriggerHidesIsLogged(string target)
     {
         var world = new World();
-        world.AddHiddenSpeechTrigger("hello");
+        world.AddHiddenSpeechTrigger("", MatchAllText);
         Set(world.SenderUser, "_chatEmotions", new TestChatEmotions());
 
         await new WhisperEvent(world.Service).Parse(world.Sender, HabbiconTestSupport.Incoming(target + " hello", 0));
@@ -329,7 +444,7 @@ public sealed class RoomChatServiceTests
     public async Task ABannedPhraseInAWhisperThatATriggerHidesIsLoggedAndCounted()
     {
         var world = new World();
-        world.AddHiddenSpeechTrigger("hello");
+        world.AddHiddenSpeechTrigger("", MatchAllText);
         world.Filter.Banned = true;
         Set(world.SenderUser, "_chatEmotions", new TestChatEmotions());
 
@@ -651,6 +766,205 @@ public sealed class RoomChatServiceTests
         Assert.Empty(world.RecipientPackets);
     }
 
+    private static (GamePlugins Plugins, RecordingPluginEvents Events) Plugins()
+    {
+        var events = new RecordingPluginEvents();
+        var plugins = new GamePlugins();
+        plugins.Attach(events);
+
+        return (plugins, events);
+    }
+
+    [Fact]
+    public async Task PluginsAreAskedBeforeTheWordFilterAndToldTheLineTheRoomSaw()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        events.Chat = text => new(false, "", text + " from a plugin");
+
+        await world.Service.Chat(world.Sender, "hello", 1);
+
+        Assert.Equal(["chatting 7 room 42 Talk: hello", "chat 7 room 42 Talk: hello from a plugin"], events.Seen);
+        Assert.Equal(["hello from a plugin"], world.Filter.Checked);
+        Assert.Contains(world.RecipientPackets, packet => Text(packet.Payload).Contains("hello from a plugin"));
+    }
+
+    [Fact]
+    public async Task TheWordFilterAlsoChangesTheTextOfAPlugin()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        events.Chat = _ => new(false, "", "a bad word");
+        world.Filter.Replacement = "a *** word";
+
+        await world.Service.Shout(world.Sender, "hello", 1);
+
+        Assert.Equal(["chatting 7 room 42 Shout: hello", "chat 7 room 42 Shout: a *** word"], events.Seen);
+    }
+
+    [Fact]
+    public async Task TheTextOfAPluginIsCleanedLikeTheTextOfAPlayer()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        events.Chat = _ => new(false, "", "line one\nline two " + new string('x', 300));
+
+        await world.Service.Chat(world.Sender, "hello", 1);
+
+        var told = events.Seen[^1];
+        Assert.StartsWith("chat 7 room 42 Talk: line one line two xxx", told);
+        Assert.Equal("chat 7 room 42 Talk: ".Length + RoomChatService.MaxMessageLength, told.Length);
+    }
+
+    [Fact]
+    public async Task APluginCanStopAChatLineAndThePlayerGetsTheReason()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        events.Chat = _ => new(true, "Not in this room.", "");
+
+        await world.Service.Chat(world.Sender, "hello", 1);
+
+        Assert.Empty(world.RecipientPackets);
+        Assert.Contains("Not in this room.", Text(Assert.Single(world.SenderPackets).Payload));
+        Assert.Equal(["chatting 7 room 42 Talk: hello"], events.Seen);
+        Assert.Empty(world.Filter.Checked);
+        Assert.Empty(world.Quests.Progresses);
+    }
+
+    [Fact]
+    public async Task TheChatLogKeepsWhatThePlayerTypedAlsoForAWhisper()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        events.Chat = text => new(false, "", text + " from a plugin");
+
+        await world.Service.Chat(world.Sender, "hello", 1);
+        await world.Service.Whisper(world.Sender, "Bob secret words", 2);
+
+        Assert.Equal(["hello", "<Whisper to Bob>: secret words"], world.Logs.Entries.Select(entry => entry.Message));
+        Assert.Contains("secret words from a plugin", Text(Assert.Single(world.RecipientPackets, packet => Text(packet.Payload).Contains("secret")).Payload));
+    }
+
+    [Fact]
+    public async Task ABannedPhraseInTheTextOfAPluginStopsTheLineAndIsNotCountedAgainstThePlayer()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        world.Filter.BannedWord = "badword";
+        events.Chat = text => new(false, "", text + " badword");
+
+        await world.Service.Chat(world.Sender, "hello", 1);
+        await world.Service.Whisper(world.Sender, "Bob hello", 1);
+
+        Assert.Equal(0, world.Sender.GetHabbo().BannedPhraseCount);
+        Assert.Empty(world.RecipientPackets);
+        Assert.Empty(world.SenderPackets);
+        Assert.DoesNotContain(events.Seen, line => line.StartsWith("chat ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ABannedPhraseOfThePlayerIsCountedAndDoesNotReachPlugins()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        world.Filter.BannedWord = "badword";
+
+        await world.Service.Chat(world.Sender, "a badword", 1);
+
+        Assert.Equal(1, world.Sender.GetHabbo().BannedPhraseCount);
+        Assert.Empty(events.Seen);
+    }
+
+    [Fact]
+    public async Task AnEmptyTextFromAPluginStopsTheLine()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        events.Chat = _ => new(false, "", " \n ");
+
+        await world.Service.Chat(world.Sender, "hello", 1);
+        await world.Service.Whisper(world.Sender, "Bob hello", 1);
+
+        Assert.Empty(world.RecipientPackets);
+        Assert.Empty(world.SenderPackets);
+        Assert.Equal(["chatting 7 room 42 Talk: hello", "chatting 7 room 42 Whisper: hello"], events.Seen);
+    }
+
+    [Fact]
+    public async Task ACommandAFloodAndAMuteDoNotAskPlugins()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        world.Commands.Handled = true;
+        await world.Service.Chat(world.Sender, ":wave", 1);
+        world.Commands.Handled = false;
+        world.Sender.GetHabbo().FloodUntil = Now.AddSeconds(1);
+        await world.Service.Chat(world.Sender, "blocked", 1);
+        await world.Service.Whisper(world.Sender, "Bob blocked", 1);
+        world.Sender.GetHabbo().FloodUntil = null;
+        world.Sender.GetHabbo().TimeMuted = 5;
+        await world.Service.Shout(world.Sender, "muted", 1);
+        await world.Service.Whisper(world.Sender, "Bob muted", 1);
+
+        Assert.Empty(events.Seen);
+    }
+
+    [Fact]
+    public async Task ALineThatWiredHidesIsNotToldAsChat()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        world.AddHiddenSpeechTrigger("magic");
+
+        await world.Service.Chat(world.Sender, "magic", 1);
+
+        Assert.Equal(["chatting 7 room 42 Talk: magic"], events.Seen);
+    }
+
+    [Fact]
+    public async Task AWhisperAsksPluginsAndIsToldWhenTheOtherPlayerGotIt()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        events.Chat = text => new(false, "", text.ToUpperInvariant());
+
+        await world.Service.Whisper(world.Sender, "Bob secret words", 2);
+
+        Assert.Equal(["chatting 7 room 42 Whisper: secret words", "chat 7 room 42 Whisper: SECRET WORDS"], events.Seen);
+        Assert.Contains("SECRET WORDS", Text(Assert.Single(world.RecipientPackets).Payload));
+    }
+
+    [Fact]
+    public async Task AWhisperThatAPluginStopsOrThatReachesNobodyIsNotTold()
+    {
+        var (plugins, events) = Plugins();
+        var world = new World(plugins: plugins);
+        events.Forget();
+        events.Chat = text => new(text == "stop me", "", text);
+
+        await world.Service.Whisper(world.Sender, "Bob stop me", 2);
+        await world.Service.Whisper(world.Sender, "Nobody hello", 2);
+
+        Assert.Empty(world.RecipientPackets);
+        Assert.Equal(["chatting 7 room 42 Whisper: stop me", "chatting 7 room 42 Whisper: hello"], events.Seen);
+    }
+
+
+    private const int ExactMatch = 1;
+    private const int MatchAllText = 2;
+
     private static string Text(byte[] packet) => Encoding.UTF8.GetString(packet);
 
     private sealed class World
@@ -675,11 +989,16 @@ public sealed class RoomChatServiceTests
         private readonly ConcurrentDictionary<uint, Item> _floorItems;
         private uint _nextItemId = 1;
 
-        public World(TimeProvider? clock = null, IModerationManager? moderation = null, IWordFilterManager? filter = null)
+        public World(TimeProvider? clock = null, IModerationManager? moderation = null, IWordFilterManager? filter = null, IGamePlugins? plugins = null)
         {
             clock ??= new FixedClock(Now);
             _room = (Room)RuntimeHelpers.GetUninitializedObject(typeof(Room));
             _room.Id = 42;
+
+            if (plugins != null) {
+                Set(_room, "_plugins", plugins);
+            }
+
             Set(_room, "_interactionClock", clock);
             _room.MutedUsers = [];
             _room.WordFilterList = [];
@@ -709,20 +1028,37 @@ public sealed class RoomChatServiceTests
                 IgnoresComponent = new([]),
                 ReceiveWhispers = true
             });
-            SenderUser = new RoomUser(7, 1, 11, _room, Sender, TestChatEmotions.Unused, TestRewardProgress.Unused);
+            // A line that the room sees looks up its emotion. Only the tests with plugins send such a line.
+            SenderUser = new RoomUser(7, 1, 11, _room, Sender, plugins == null ? TestChatEmotions.Unused : new TestChatEmotions(), TestRewardProgress.Unused);
             Add(users, SenderUser);
             RecipientUser = new RoomUser(8, 2, 12, _room, Recipient, TestChatEmotions.Unused, TestRewardProgress.Unused);
             Add(users, RecipientUser);
+
+            // Plugins hear a line only of a player who is logged in and in the room.
+            if (plugins != null) {
+                plugins.PlayerLoggedIn(Sender.GetHabbo());
+                plugins.PlayerEnteredRoom(Sender.GetHabbo(), _room, SenderUser);
+            }
+
             var clientManager = ClientDirectory.Create(out var clients);
             Clients = clients;
             Clients.ByUserId[7] = Sender;
             Clients.ByUserId[8] = Recipient;
 
             Service = new RoomChatService(new Styles(), Logs, filter ?? Filter, Commands,
-                moderation ?? DefaultProxy<IModerationManager>.Create(), Settings, Quests, Rewards, clientManager, clock);
+                moderation ?? DefaultProxy<IModerationManager>.Create(), Settings, Quests, Rewards, clientManager, clock, plugins);
         }
 
-        public void AddHiddenSpeechTrigger(string message)
+        public List<WiredRuntimeEvent> ObserveWiredEvents()
+        {
+            var seen = new List<WiredRuntimeEvent>();
+            var engine = (WiredStackEngine)Get(_wired, "_engine");
+            engine.ObserveEvent = (evt, _) => seen.Add(evt);
+
+            return seen;
+        }
+
+        public void AddHiddenSpeechTrigger(string message, int mode = ExactMatch)
         {
             _room.HideWired = true;
 
@@ -742,7 +1078,7 @@ public sealed class RoomChatServiceTests
             {
                 Category = WiredBoxCategory.Trigger,
                 NativeCode = 0,
-                OwnedIntParams = [0, 1, 1],
+                OwnedIntParams = [0, mode, 1],
                 Text = message,
                 FurniSourceTypes = [],
                 UserSourceTypes = [],
@@ -824,10 +1160,19 @@ public sealed class RoomChatServiceTests
     private sealed class RecordingFilter : IWordFilterManager
     {
         public bool Banned { get; set; }
+
+        /// <summary>A text with this word is banned, also when <see cref="Banned"/> is false.</summary>
+        public string BannedWord { get; set; } = "";
         public string Replacement { get; set; } = "";
+        public List<string> Checked { get; } = [];
         public void Init() { }
-        public string CheckMessage(string message) => Replacement.Length == 0 ? message : Replacement;
-        public bool CheckBannedWords(string message) => Banned;
+        public string CheckMessage(string message)
+        {
+            Checked.Add(message);
+
+            return Replacement.Length == 0 ? message : Replacement;
+        }
+        public bool CheckBannedWords(string message) => Banned || BannedWord.Length > 0 && message.Contains(BannedWord, StringComparison.Ordinal);
         public bool IsFiltered(string message) => Banned;
     }
 

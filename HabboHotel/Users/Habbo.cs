@@ -47,6 +47,15 @@ public class Habbo
     private readonly DateTimeOffset? _cachedAt;
 
     public GameClient? Client { get; set; }
+
+    /// <summary>Hears of changes to the name, look, gender and motto. Set when the session is logged in.</summary>
+    internal Plus.Plugins.IGamePlugins? Plugins { get => Volatile.Read(ref _plugins); set => Volatile.Write(ref _plugins, value); }
+
+    private Plus.Plugins.IGamePlugins? _plugins;
+
+    /// <summary>Tells plugins that the name, look, gender or motto changed. Call it after each change.</summary>
+    internal void ProfileChanged() => Plugins?.PlayerProfileChanged(this);
+
     public ClothingComponent? Clothing { get; set; }
 
     private bool _disconnected;
@@ -92,6 +101,9 @@ public class Habbo
     internal object InventoryMutationSync { get; } = new();
     internal bool CurrencyPersistenceUncertain { get; set; }
     internal bool WalletClosed => _habboSaved || _disconnected || CurrencyPersistenceUncertain;
+
+    /// <summary>True from the moment this session started to end.</summary>
+    internal bool HasDisconnected => Volatile.Read(ref _disconnected);
 
     public int Credits { get; set; }
 
@@ -187,6 +199,8 @@ public class Habbo
 
     public bool IsHopping { get; set; }
 
+    public uint HoppingRoomId { get; set; }
+
     public uint TeleporterId { get; set; }
 
     public bool IsTeleporting { get; set; }
@@ -272,7 +286,6 @@ public class Habbo
         // Move each of these loading tasks to their own IUserDataLoadingTask implementation.
         //foreach (var id in data.FavouritedRooms) FavoriteRooms.Add(id);
         Client = client;
-        //Quests = data.Quests;
         _disconnected = false;
     }
 
@@ -411,7 +424,34 @@ public class Habbo
         Persistence.SetProfileValue(Id, key, value);
     }
 
+    /// <summary>Sends the player to a room, as a staff summon does. A player in a room goes at once, and the client of any other player is told to go.</summary>
+    public void GoToRoom(uint roomId)
+    {
+        if (!InRoom) {
+            Client?.Send(new RoomForwardComposer(roomId));
+        }
+        else {
+            PrepareRoom(roomId, "");
+        }
+    }
+
     public void PrepareRoom(uint id, string password, bool openConnection = true)
+    {
+        // A teleporter or hopper skips the door checks only for the room it leads to, and only for this entry.
+        var arrival = TeleportingRoomId != 0 ? TeleportingRoomId : HoppingRoomId;
+        TeleportingRoomId = 0;
+        HoppingRoomId = 0;
+
+        if (arrival != id) {
+            EndTravel();
+        }
+
+        if (!OpenRoom(id, password, openConnection, arrival)) {
+            EndTravel();
+        }
+    }
+
+    private bool OpenRoom(uint id, string password, bool openConnection, uint arrival)
     {
         var networkDestination = WiredRoomNetworkDestination;
         var sourceRoomId = (IsTeleporting || IsHopping || networkDestination == id) ? CurrentRoom?.Id ?? 0 : 0;
@@ -420,7 +460,7 @@ public class Habbo
         WiredRoomEntryDestinationRoomId = 0;
 
         if (Client == null || Client.GetHabbo() == null) {
-            return;
+            return false;
         }
 
         if (Client.GetHabbo().InRoom) {
@@ -436,30 +476,30 @@ public class Habbo
             }
         }
 
-        if (Client.GetHabbo().IsTeleporting && Client.GetHabbo().TeleportingRoomId != id) {
+        if (arrival != 0 && arrival != id) {
             Client.Send(new CloseConnectionComposer());
 
-            return;
+            return false;
         }
 
         if (!HotelRooms.TryLoadRoom(id, out var room)) {
             Client.Send(new CloseConnectionComposer());
 
-            return;
+            return false;
         }
 
         if (room.IsCrashed) {
             Client.SendNotification("This room has crashed! :(");
             Client.Send(new CloseConnectionComposer());
 
-            return;
+            return false;
         }
 
         if (room.GetRoomUserManager().UserCount >= room.UsersMax && !Access.Can(PermissionKeys.RoomEnterFull) && Client.GetHabbo().Id != room.OwnerId) {
             Client.Send(new CantConnectComposer(RoomConnectionError.Full));
             Client.Send(new CloseConnectionComposer());
 
-            return;
+            return false;
         }
 
         if (!Access.Can(PermissionKeys.RoomBanOverride) && room.GetBans().IsBanned(Id)) {
@@ -468,7 +508,7 @@ public class Habbo
             Client.Send(new CantConnectComposer(RoomConnectionError.Banned));
             Client.Send(new CloseConnectionComposer());
 
-            return;
+            return false;
         }
 
         // A WIRED room forward opens the room without OpenConnection.
@@ -476,13 +516,13 @@ public class Habbo
             Client.Send(new OpenConnectionComposer(room.Id));
         }
 
-        if (!room.CheckRights(Client, true) && !Client.GetHabbo().IsTeleporting && !Client.GetHabbo().IsHopping) {
+        if (!room.CheckRights(Client, true) && arrival != id) {
             // A room hidden by Builders Club furni overrides its door mode (notification.builders_club.room_locked); staff still enter.
             if (!Access.Can(PermissionKeys.RoomEnterLocked) && _buildersClub?.HidesRoom(room) == true) {
                 Client.Send(new FlatAccessDeniedComposer(room.Id, ""));
                 Client.Send(new CloseConnectionComposer());
 
-                return;
+                return false;
             }
 
             if (room.Access == RoomAccess.Doorbell && !Access.Can(PermissionKeys.RoomEnterLocked)) {
@@ -490,13 +530,13 @@ public class Habbo
                     Client.Send(new DoorbellComposer(""));
                     room.SendPacket(new DoorbellComposer(Client.GetHabbo().Username), true);
 
-                    return;
+                    return false;
                 }
 
                 Client.Send(new FlatAccessDeniedComposer(room.Id, ""));
                 Client.Send(new CloseConnectionComposer());
 
-                return;
+                return false;
             }
 
             if (room.Access == RoomAccess.Password && !Access.Can(PermissionKeys.RoomEnterLocked)) {
@@ -504,9 +544,16 @@ public class Habbo
                     Client.Send(new GenericErrorComposer(GenericError.WrongRoomPassword));
                     Client.Send(new CloseConnectionComposer());
 
-                    return;
+                    return false;
                 }
             }
+        }
+
+        // Asked after every check of the room, so a stopped entry ends like an entry that the room refuses.
+        if (room.Plugins?.RoomEntering(this, room) == false) {
+            Client.Send(new CloseConnectionComposer());
+
+            return false;
         }
 
         WiredRoomNetworkDestination = networkDestination == id ? id : 0;
@@ -518,7 +565,19 @@ public class Habbo
             WiredRoomEntrySourceRoomId = 0;
             WiredRoomEntryDestinationRoomId = 0;
             Client.Send(new CloseConnectionComposer());
+
+            return false;
         }
+
+        return true;
+    }
+
+    private void EndTravel()
+    {
+        IsTeleporting = false;
+        TeleporterId = 0;
+        IsHopping = false;
+        HopperId = 0;
     }
 
     public bool EnterRoom(Room? room)
@@ -539,6 +598,11 @@ public class Habbo
 
     private void EnterOpenRoom(GameClient client, Room room)
     {
+        // A repeated entry packet from a user who is already in the room changes nothing.
+        if (room.GetRoomUserManager().GetRoomUserByHabbo(Id) is { } admitted && ReferenceEquals(admitted.GetClient(), client)) {
+            return;
+        }
+
         client.GetHabbo().CurrentRoom = room;
         // The NFT chat styles come before RoomReady, the entry tile right after it.
         client.Send(new Plus.Communication.Packets.Outgoing.Rooms.Session.UserNftChatStylesComposer());

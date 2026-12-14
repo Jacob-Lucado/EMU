@@ -3,6 +3,11 @@ using Plus.HabboHotel.Items.Wired.Variables;
 
 namespace Plus.HabboHotel.Items.Wired.Runtime;
 
+public enum WiredChatType
+{
+    Talk, Shout, Whisper
+}
+
 public enum WiredEventKind
 {
     Enter, Speech, WalkOn, WalkOff, Use, StateChanged, GameStart, GameEnd, Collision,
@@ -10,7 +15,10 @@ public enum WiredEventKind
     BotReachedUser, Counter, Signal, Variable, Periodic, Elapsed, TransactionComplete, TransactionFail, Inspection,
     RoomInitialized, LinkMessage, LinkDataframe,
     GroupMembership,
-    ContextMenu
+    ContextMenu,
+
+    /// <summary>A named trigger of a plugin. <see cref="WiredRuntimeEvent.PluginEvent"/> holds the name, <see cref="WiredRuntimeEvent.Code"/> the key.</summary>
+    Plugin
 }
 
 public sealed record WiredRuntimeEvent(WiredEventKind Kind)
@@ -23,7 +31,7 @@ public sealed record WiredRuntimeEvent(WiredEventKind Kind)
     public uint SourceId { get; init; }
     public RoomUser? TargetUser { get; init; }
     public string Message { get; init; } = "";
-    public int ChatType { get; init; }
+    public WiredChatType ChatType { get; init; }
     public int ChatStyle { get; init; }
     public int Action { get; init; }
     public int Code { get; init; }
@@ -40,6 +48,9 @@ public sealed record WiredRuntimeEvent(WiredEventKind Kind)
     public Plus.HabboHotel.Items.Wired.Links.WiredLinkPayload? Link { get; init; }
     /// <summary>The room's <see cref="RoomUserManager.Visits"/> when the event happened; a user whose visit started later did not see it.</summary>
     public int Visits { get; init; } = int.MaxValue;
+
+    /// <summary>The name of the plugin trigger of a <see cref="WiredEventKind.Plugin"/> event.</summary>
+    public string PluginEvent { get; init; } = "";
 }
 
 public readonly record struct WiredClickResult(bool Triggered, bool BlockMenu, bool DoNotRotate);

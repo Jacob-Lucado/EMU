@@ -1099,6 +1099,7 @@ CREATE TABLE `crafting_recipes_ingredients` (
   `recipe_id` int(11) NOT NULL,
   `item_id` int(10) unsigned NOT NULL,
   `amount` int(11) NOT NULL,
+  `position` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`recipe_id`,`item_id`),
   KEY `fk_crafting_recipes_ingredients_item_id` (`item_id`),
   CONSTRAINT `fk_crafting_recipes_ingredients_item_id` FOREIGN KEY (`item_id`) REFERENCES `furniture` (`id`),
@@ -1176,7 +1177,7 @@ CREATE TABLE `furniture` (
   `allow_marketplace_sell` tinyint(1) NOT NULL DEFAULT 1,
   `allow_gift` tinyint(1) NOT NULL DEFAULT 1,
   `allow_inventory_stack` tinyint(1) NOT NULL DEFAULT 1,
-  `interaction_type` varchar(25) NOT NULL DEFAULT 'default',
+  `interaction_type` varchar(64) NOT NULL DEFAULT 'default',
   `behaviour_data` int(11) NOT NULL DEFAULT 0,
   `interaction_modes_count` int(11) NOT NULL DEFAULT 1,
   `vending_ids` varchar(255) NOT NULL DEFAULT '0',
@@ -1848,6 +1849,23 @@ CREATE TABLE `moderation_topics` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `mystery_box_prizes`
+--
+
+DROP TABLE IF EXISTS `mystery_box_prizes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `mystery_box_prizes` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `furniture_id` int(11) unsigned NOT NULL,
+  `weight` int(11) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  KEY `furniture_id` (`furniture_id`),
+  CONSTRAINT `fk_mystery_box_prizes_furniture_id` FOREIGN KEY (`furniture_id`) REFERENCES `furniture` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `navigator_categories`
 --
 
@@ -1890,6 +1908,59 @@ CREATE TABLE `navigator_publics` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `plugin_once_keys`
+--
+
+DROP TABLE IF EXISTS `plugin_once_keys`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `plugin_once_keys` (
+  `plugin_id` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `key_hash` binary(32) NOT NULL,
+  `key_text` varchar(191) NOT NULL DEFAULT '',
+  `keep_forever` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`plugin_id`,`key_hash`),
+  KEY `created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `plugin_registrations`
+--
+
+DROP TABLE IF EXISTS `plugin_registrations`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `plugin_registrations` (
+  `name` varchar(64) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+  `plugin_id` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `kind` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `editor_way` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `editor_code` int(11) NOT NULL DEFAULT 0,
+  `definition` mediumtext NOT NULL,
+  `first_seen` datetime NOT NULL,
+  `last_seen` datetime NOT NULL,
+  PRIMARY KEY (`name`),
+  KEY `plugin_id` (`plugin_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `plugin_storage_state`
+--
+
+DROP TABLE IF EXISTS `plugin_storage_state`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `plugin_storage_state` (
+  `plugin_id` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `last_event` bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`plugin_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `quests`
 --
 
@@ -1903,9 +1974,11 @@ CREATE TABLE `quests` (
   `goal_type` int(10) NOT NULL DEFAULT 0,
   `goal_data` int(10) unsigned NOT NULL DEFAULT 0,
   `action` varchar(32) NOT NULL DEFAULT '',
+  `chain_code` varchar(32) NOT NULL DEFAULT 'MAIN_CHAIN',
+  `sort_order` int(11) NOT NULL DEFAULT 1,
   `pixel_reward` int(11) NOT NULL DEFAULT 10,
   `data_bit` varchar(2) NOT NULL DEFAULT '',
-  `reward_type` enum('0','1','2','3','4','5') NOT NULL DEFAULT '0',
+  `reward_type` int(11) NOT NULL DEFAULT 0,
   `timestamp_unlock` datetime(6) DEFAULT NULL,
   `timestamp_lock` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`id`)
@@ -3292,6 +3365,22 @@ CREATE TABLE `user_launcher_tokens` (
   KEY `user_id` (`user_id`),
   KEY `expires_at` (`expires_at`),
   CONSTRAINT `fk_user_launcher_tokens_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `user_mystery_boxes`
+--
+
+DROP TABLE IF EXISTS `user_mystery_boxes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `user_mystery_boxes` (
+  `user_id` int(11) NOT NULL,
+  `box_color` varchar(16) NOT NULL DEFAULT '',
+  `key_color` varchar(16) NOT NULL DEFAULT '',
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `fk_user_mystery_boxes_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -6167,6 +6256,7 @@ INSERT INTO `acl_permissions` VALUES
 ('command.pet','command','Migrated chat command.',1),
 ('command.pickall','command','Migrated chat command.',1),
 ('command.pickallbc','command','Pick up all Builders Club furniture in an owned room.',0),
+('command.plugins','command','Shows the plugins and stops or restarts one.',1),
 ('command.pull','command','Migrated chat command.',1),
 ('command.push','command','Migrated chat command.',1),
 ('command.regenmaps','command','Migrated chat command.',1),
@@ -6188,7 +6278,6 @@ INSERT INTO `acl_permissions` VALUES
 ('command.spush','command','Migrated chat command.',1),
 ('command.stand','command','Migrated chat command.',1),
 ('command.stats','command','Migrated chat command.',1),
-('command.stress','command','Migrated chat command.',1),
 ('command.summon','command','Migrated chat command.',1),
 ('command.superfastwalk','command','Migrated chat command.',1),
 ('command.takebadge','command','Remove a badge from another user.',0),
@@ -6257,6 +6346,7 @@ INSERT INTO `acl_permissions` VALUES
 ('moderation.tool','moderation','Can use the moderation tool.',1),
 ('moderation.trade_lock','moderation','Can trade lock a user (via mod tool or command).',1),
 ('moderation.trade_lock_any','moderation','',1),
+('moderation.user_email','moderation','See the email address of a user in the moderation tool and :userinfo.',0),
 ('navigator.categories.staff','navigator','See staff navigator categories.',0),
 ('navigator.events.moderate','navigator','Moderate navigator events.',0),
 ('navigator.room_models.staff','navigator','Use staff room models.',0),
@@ -62087,6 +62177,8 @@ INSERT INTO `catalog_page_offers` VALUES
 (2124186,9137,18),
 (2124186,9108,19),
 (2124186,35257,20),
+(2124186,1900000391,21),
+(2124186,1900000393,22),
 (2124187,9120,0),
 (2124187,9098,1),
 (2124187,29896,2),
@@ -62128,6 +62220,8 @@ INSERT INTO `catalog_page_offers` VALUES
 (2124187,28811,38),
 (2124187,28810,39),
 (2124187,32842,40),
+(2124187,1900000389,41),
+(2124187,1900000390,42),
 (2124188,9130,0),
 (2124188,9129,1),
 (2124188,9127,2),
@@ -62190,6 +62284,7 @@ INSERT INTO `catalog_page_offers` VALUES
 (2124190,26129,10),
 (2124190,29899,11),
 (2124190,33989,12),
+(2124190,1900000392,13),
 (2124192,29895,0),
 (2124192,29887,1),
 (2124192,29897,2),
@@ -68568,6 +68663,8 @@ INSERT INTO `catalog_page_offers` VALUES
 (2129307,9137,18),
 (2129307,9108,19),
 (2129307,35257,20),
+(2129307,1900000391,21),
+(2129307,1900000393,22),
 (2129308,9120,0),
 (2129308,9098,1),
 (2129308,29896,2),
@@ -68609,6 +68706,8 @@ INSERT INTO `catalog_page_offers` VALUES
 (2129308,28811,38),
 (2129308,28810,39),
 (2129308,32842,40),
+(2129308,1900000389,41),
+(2129308,1900000390,42),
 (2129309,9130,0),
 (2129309,9129,1),
 (2129309,9127,2),
@@ -68671,6 +68770,7 @@ INSERT INTO `catalog_page_offers` VALUES
 (2129311,26129,10),
 (2129311,29899,11),
 (2129311,33989,12),
+(2129311,1900000392,13),
 (2129313,29895,0),
 (2129313,29887,1),
 (2129313,29897,2),
@@ -82145,17 +82245,7 @@ INSERT INTO `catalog_page_offers` VALUES
 (2100000101,1900000385,29),
 (2100000101,1900000386,30),
 (2100000101,1900000387,31),
-(2100000101,1900000388,32),
-(2124187,1900000389,41),
-(2129308,1900000389,41),
-(2124187,1900000390,42),
-(2129308,1900000390,42),
-(2124186,1900000391,21),
-(2129307,1900000391,21),
-(2124190,1900000392,13),
-(2129311,1900000392,13),
-(2124186,1900000393,22),
-(2129307,1900000393,22);
+(2100000101,1900000388,32);
 /*!40000 ALTER TABLE `catalog_page_offers` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -84727,7 +84817,29 @@ INSERT INTO `crafting_altars_recipes` VALUES
 (8388,16),
 (8388,17),
 (8388,18),
-(8388,19);
+(8388,19),
+(8388,20),
+(8388,21),
+(1000011991,22),
+(1000011991,23),
+(1000011991,24),
+(1000011991,25),
+(1000011991,26),
+(1000011991,27),
+(1000011991,28),
+(1000011991,29),
+(1000011991,30),
+(1000011991,31),
+(1000011991,32),
+(1000011991,33),
+(1000011991,34),
+(1000011991,35),
+(1000011991,36),
+(1000003290,37),
+(1000003290,38),
+(1000003290,39),
+(1000003290,40),
+(1000003290,41);
 /*!40000 ALTER TABLE `crafting_altars_recipes` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -84759,7 +84871,29 @@ INSERT INTO `crafting_recipes` VALUES
 (16,'hween_c15_purecrystal3','hween_c15_purecrystal3',8373,1,1,NULL,''),
 (17,'penguin_glow','penguin_glow',1384,1,1,NULL,''),
 (18,'qt_xm10_iceduck','qt_xm10_iceduck',99009,1,1,NULL,''),
-(19,'skullcandle','skullcandle',182,1,1,NULL,'');
+(19,'skullcandle','skullcandle',182,1,1,NULL,''),
+(20,'guitar_skull','guitar_skull',1674,1,1,NULL,''),
+(21,'hween14_doll3','hween14_doll3',920059,1,1,NULL,''),
+(22,'survival_c26_cave','survival_c26_cave',1000011990,1,0,NULL,''),
+(23,'survival_c26_factionsymbols','survival_c26_factionsymbols',1000011994,1,0,NULL,''),
+(24,'survival_c26_flare','survival_c26_flare',1000011996,1,0,NULL,''),
+(25,'survival_c26_foliage','survival_c26_foliage',1000011998,1,0,NULL,''),
+(26,'survival_c26_foliagefloor','survival_c26_foliagefloor',1000011999,1,0,NULL,''),
+(27,'survival_c26_hammock','survival_c26_hammock',1000012001,1,0,NULL,''),
+(28,'survival_c26_podium','survival_c26_podium',1000012004,1,0,NULL,''),
+(29,'survival_c26_stream','survival_c26_stream',1000012008,1,0,NULL,''),
+(30,'survival_c26_surveillancetree','survival_c26_surveillancetree',1000012011,1,0,NULL,''),
+(31,'survival_c26_trap','survival_c26_trap',1000012012,1,0,NULL,''),
+(32,'survival_c26_treebridge','survival_c26_treebridge',1000012013,1,0,NULL,''),
+(33,'survival_cloth_c26_braid','survival_cloth_c26_braid',1000012017,1,0,NULL,''),
+(34,'survival_cloth_c26_drone','survival_cloth_c26_drone',1000012019,1,0,NULL,''),
+(35,'survival_cloth_c26_survivaljumpsuit','survival_cloth_c26_survivaljumpsuit',1000012021,1,0,NULL,''),
+(36,'survival_cloth_c26_survivalmask','survival_cloth_c26_survivalmask',1000012022,1,0,NULL,''),
+(37,'xmas_c19_angelfigure2','xmas_c19_angelfigure2',1000003313,1,0,NULL,''),
+(38,'xmas_c19_dragonfigure2','xmas_c19_dragonfigure2',1000003294,1,0,NULL,''),
+(39,'xmas_c19_reindeerfigure2','xmas_c19_reindeerfigure2',1000003276,1,0,NULL,''),
+(40,'xmas_c19_robinfigure2','xmas_c19_robinfigure2',1000003312,1,0,NULL,''),
+(41,'xmas_c19_unicornfigure2','xmas_c19_unicornfigure2',1000003308,1,0,NULL,'');
 /*!40000 ALTER TABLE `crafting_recipes` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -84773,45 +84907,93 @@ SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `crafting_recipes_ingredients` WRITE;
 /*!40000 ALTER TABLE `crafting_recipes_ingredients` DISABLE KEYS */;
 INSERT INTO `crafting_recipes_ingredients` VALUES
-(1,184,2),
-(1,8404,1),
-(2,8363,4),
-(2,8373,4),
-(3,8363,4),
-(3,8404,4),
-(4,8373,4),
-(5,8363,8),
-(6,8363,1),
-(6,900178,1),
-(6,900443,2),
-(7,158,1),
-(7,8370,1),
-(8,1567,6),
-(8,1635,2),
-(8,8362,1),
-(8,19950,1),
-(9,4292,4),
-(9,4309,2),
-(9,8365,1),
-(9,900481,1),
-(10,183,2),
-(10,8404,1),
-(11,158,1),
-(11,8363,1),
-(11,920034,3),
-(12,183,3),
-(12,8404,1),
-(13,8370,3),
-(14,8362,3),
-(15,8404,3),
-(16,8363,3),
-(17,1345,1),
-(17,1365,1),
-(17,8362,1),
-(18,158,1),
-(18,8404,1),
-(19,1567,1),
-(19,1623,1);
+(1,184,2,0),
+(1,8404,1,0),
+(2,8363,4,1),
+(2,8373,4,2),
+(3,8363,4,0),
+(3,8404,4,0),
+(4,8373,4,1),
+(5,8363,8,1),
+(6,8363,1,0),
+(6,900178,1,0),
+(6,900443,2,0),
+(7,158,1,1),
+(7,8370,1,2),
+(8,1567,6,0),
+(8,1635,2,0),
+(8,8362,1,0),
+(8,19950,1,0),
+(9,4292,4,0),
+(9,4309,2,0),
+(9,8365,1,0),
+(9,900481,1,0),
+(10,183,2,1),
+(10,8404,1,2),
+(11,158,1,0),
+(11,8363,1,0),
+(11,920034,3,0),
+(12,183,4,1),
+(12,8404,1,2),
+(13,8370,3,1),
+(14,8362,3,1),
+(15,8404,3,1),
+(16,8363,3,1),
+(17,1345,1,1),
+(17,1365,1,2),
+(17,8362,1,3),
+(18,158,1,0),
+(18,8404,1,0),
+(19,1567,1,1),
+(19,1623,1,2),
+(20,1638,1,1),
+(20,8404,1,3),
+(20,1000000550,1,2),
+(21,8363,1,3),
+(21,920034,3,1),
+(21,1000000550,1,2),
+(22,1000012000,1,3),
+(22,1000012006,2,2),
+(22,1000012008,1,1),
+(23,1000012000,1,1),
+(23,1000012007,1,2),
+(24,1000011995,2,1),
+(25,1000011995,1,1),
+(25,1000012005,1,2),
+(26,1000011998,2,1),
+(27,1000012005,1,2),
+(27,1000012006,2,1),
+(28,1000012000,1,1),
+(28,1000012006,1,2),
+(28,1000012007,1,3),
+(29,1000012006,1,2),
+(29,1000012007,2,1),
+(30,1000011994,1,2),
+(30,1000012013,1,1),
+(31,1000012000,1,2),
+(31,1000012005,1,1),
+(32,1000012005,2,1),
+(32,1000012006,1,2),
+(33,1000012004,1,2),
+(33,1000012007,1,3),
+(33,1000012012,1,1),
+(34,1000011994,1,2),
+(34,1000012000,2,3),
+(34,1000012011,1,1),
+(35,1000011996,1,2),
+(35,1000012005,1,3),
+(35,1000012022,1,1),
+(36,1000011994,1,1),
+(36,1000011995,1,3),
+(36,1000011996,1,2),
+(37,1000003260,2,2),
+(37,1000003263,5,1),
+(38,1000003260,2,2),
+(38,1000003309,3,1),
+(39,1000003286,5,1),
+(40,1000003281,5,1),
+(41,1000003260,2,2),
+(41,1000003319,3,1);
 /*!40000 ALTER TABLE `crafting_recipes_ingredients` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -86883,7 +87065,7 @@ INSERT INTO `furniture` VALUES
 (4751,'hween12_grabby','Fairground Grabber','s',1,1,1,0,0,0,4751,1,1,1,1,1,'vendingmachine',0,2,'1035,1037,1038,1039,1040,1041,1042,1043,1044,1045','0',0,0,0,0,1,45508,'vending_machine',2,1,1,NULL,'Fairground Grabber','Have a go, who knows what you might win, or lose...',NULL,0,NULL,1,0,0,0,0,1,'habboween_2012','',0,1,1,4751,'hween12_grabby'),
 (4752,'hween12_wolf','Wolf','s',1,1,1,0,0,0,4752,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,45508,'other',0,1,1,NULL,'Wolf','*Grrr*',NULL,0,NULL,1,0,0,0,0,1,'habboween_2012','',0,1,1,4752,'hween12_wolf'),
 (4753,'hween12_strengthtest','Test Your Strength!','s',1,1,1,0,0,0,4753,1,1,1,1,1,'dice',0,8,'0','0',0,0,0,0,1,45508,'other',2,1,1,NULL,'Test Your Strength!','Are you an intergalactic man of muscle?',NULL,0,NULL,1,0,0,0,0,1,'habboween_2012','',0,1,1,4753,'hween12_strengthtest'),
-(4797,'mystery_box','mystery_box','s',1,1,1,0,0,0,4797,1,1,1,1,1,'default',0,25,'0','0',0,0,0,0,1,45508,'other',0,1,1,NULL,'Xmas Mystery Box','Open with a friend with keys collected from Christmas quests to get festive prizes!',NULL,0,NULL,1,0,0,0,0,1,'xmas2012',NULL,0,0,0,4797,'mystery_box'),
+(4797,'mystery_box','mystery_box','s',1,1,1,0,0,0,4797,0,0,0,1,1,'mystery_box',0,25,'0','0',0,0,0,0,1,45508,'other',0,1,1,NULL,'Xmas Mystery Box','Open with a friend with keys collected from Christmas quests to get festive prizes!',NULL,0,NULL,1,0,0,0,0,1,'xmas2012',NULL,0,0,0,4797,'mystery_box'),
 (4823,'pet_toy_ball','Pet Ball','s',1,1,0,0,0,1,4823,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,45508,'other',2,1,1,NULL,'Pet Ball','Go fetch!',NULL,0,NULL,1,1,0,0,0,0,'pet_accessories',NULL,0,1,1,4823,'pet_toy_ball'),
 (4824,'pet_waterbottle','Baby Waterbottle','s',1,1,0,0,0,1,4824,1,1,1,1,1,'default',0,6,'0','0',0,0,0,0,1,45508,'other',2,1,1,NULL,'Baby Waterbottle','Even little pets need to drink',NULL,0,NULL,1,1,0,0,0,0,'pet_accessories',NULL,0,1,1,4824,'pet_waterbottle'),
 (4826,'pet_blanket_pink','Pink Pet Blanket','s',1,1,0.1,0,0,1,4826,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,45508,'other',2,1,1,NULL,'Pink Pet Blanket','Awwwwwwww!',NULL,0,NULL,1,1,0,0,0,0.1,'nests',NULL,0,1,1,4826,'pet_blanket_pink'),
@@ -87583,7 +87765,7 @@ INSERT INTO `furniture` VALUES
 (8385,'hween_c15_stairs','hween_c15_stairs name','s',2,1,0.7,1,0,1,8385,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,60192,'other',0,2,1,NULL,'Creeky Stairs','Stained heavily with blood.',NULL,0,NULL,1,1,0,0,1,0.7,'habboween_2015','',0,1,1,8385,'hween_c15_stairs'),
 (8386,'hween_c15_rubbish','hween_c15_rubbish name','s',1,1,1,0,0,0,8386,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,60192,'other',0,1,1,NULL,'Fermenting Rubbish','An ugly pile of rubbish, but what lies beneath?',NULL,0,NULL,1,0,0,0,0,1,'habboween_2015','',0,1,1,8386,'hween_c15_rubbish'),
 (8387,'hween_c15_road','hween_c15_road name','s',2,2,0.1,1,0,1,8387,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,60192,'other',0,2,2,NULL,'Windswept Road','Completely and utterly abandoned.',NULL,0,NULL,1,1,0,0,1,0.1,'habboween_2015','',0,1,1,8387,'hween_c15_road'),
-(8388,'hween_c15_altar','hween_c15_altar name','s',1,1,1,0,0,0,8388,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,60381,'other',0,1,1,NULL,'Habbocalypse Crafting Altar','Making Habbocalypse headgear since October 2015.',NULL,0,'hween15',1,0,0,0,0,1,'habboween_2015','',0,1,1,8388,'hween_c15_altar'),
+(8388,'hween_c15_altar','hween_c15_altar name','s',1,1,1,0,0,0,8388,1,1,1,1,1,'crafting_table',0,3,'0','0',0,0,0,0,1,60381,'other',0,1,1,NULL,'Habbocalypse Crafting Altar','Making Habbocalypse headgear since October 2015.',NULL,0,'hween15',1,0,0,0,0,1,'habboween_2015','',0,1,1,8388,'hween_c15_altar'),
 (8389,'hween_c15_evilcloud','hween_c15_evilcloud name','s',1,1,0.0001,1,0,1,8389,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,60192,'other',0,1,1,NULL,'Clouds of the Habbocalypse','Don\'t get struck by THIS lightning...',NULL,0,NULL,1,1,0,0,1,0.0001,'habboween_2015','',0,1,1,8389,'hween_c15_evilcloud'),
 (8390,'hween_c15_demoncat','hween_c15_demoncat name','s',1,1,0.001,0,0,0,8390,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,60192,'other',4,1,1,NULL,'Corrupted Kitty','Don\'t be fooled - DO NOT stroke this cat.',NULL,0,NULL,1,0,0,0,0,0.001,'habboween_2015','',0,1,1,8390,'hween_c15_demoncat'),
 (8391,'hween15_ltdhorseman2','hween15_ltdhorseman2 name','s',1,1,1,0,0,0,8391,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,60192,'other',4,1,1,NULL,'Horseman of Famine','Has a serious burger fetish.',NULL,0,NULL,1,0,0,0,0,1,'habboween_2015','',0,1,0,8391,'hween15_ltdhorseman2'),
@@ -93287,7 +93469,7 @@ INSERT INTO `furniture` VALUES
 (1000001314,'jungle_c16_mat','Raffia Mat','s',2,3,0.000001,1,0,1,8935,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,62178,'rug',0,2,3,NULL,'Raffia Mat','Rustique jungle living.',NULL,0,NULL,1,1,0,0,1,0.000001,'jungle','',0,1,1,8935,'jungle_c16_mat'),
 (1000001315,'jungle_c16_berry2','Blue Berries','s',1,1,0.2,1,0,0,8936,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,62178,'other',0,1,1,NULL,'Blue Berries','Use these to modify furni.',NULL,0,NULL,1,0,0,0,1,0.2,'jungle','',0,1,1,8936,'jungle_c16_berry2'),
 (1000001316,'jungle_c16_mat2','Raffia Mat','s',2,3,0.000001,1,0,1,8937,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,62178,'other',0,2,3,NULL,'Raffia Mat','Rustique jungle living.',NULL,0,NULL,1,1,0,0,1,0.000001,'jungle','',0,1,1,8937,'jungle_c16_mat2'),
-(1000001317,'jungle_c16_worktable','Survivor\'s Workbench','s',1,2,1,0,0,0,8938,1,1,1,1,1,'default',0,6,'0','0',0,0,0,0,1,62178,'table',0,1,2,NULL,'Survivor\'s Workbench','Modifies your jungle furni.',NULL,0,'jung16',1,0,0,0,0,1,'jungle','',0,1,1,8938,'jungle_c16_worktable'),
+(1000001317,'jungle_c16_worktable','Survivor\'s Workbench','s',1,2,1,0,0,0,8938,1,1,1,1,1,'crafting_table',0,6,'0','0',0,0,0,0,1,62178,'table',0,1,2,NULL,'Survivor\'s Workbench','Modifies your jungle furni.',NULL,0,'jung16',1,0,0,0,0,1,'jungle','',0,1,1,8938,'jungle_c16_worktable'),
 (1000001318,'jungle_c16_stairs3','Jungle Stairs','s',1,1,0.5,0,0,1,8939,1,1,1,1,1,'default',0,11,'0','0',0,0,0,0,1,62178,'other',0,1,1,NULL,'Jungle Stairs','Rise above the spiders.',NULL,0,'1',1,1,0,0,0,0.5,'jungle','',0,1,1,8939,'jungle_c16_stairs3'),
 (1000001319,'jungle_c16_rafflesia','Rafflesia','s',1,1,0.25,1,0,1,8940,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,62178,'other',0,1,1,NULL,'Rafflesia','A horticultural dead end.',NULL,0,NULL,1,1,0,0,1,0.25,'jungle','',0,1,1,8940,'jungle_c16_rafflesia'),
 (1000001320,'jungle_c16_pot2','Hanging Herbs','s',1,1,0.000001,1,0,1,8941,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,62178,'other',0,1,1,NULL,'Hanging Herbs','Poisonous, or medicinal?',NULL,0,NULL,1,1,0,0,1,0.000001,'jungle','',0,1,1,8941,'jungle_c16_pot2'),
@@ -94381,7 +94563,7 @@ INSERT INTO `furniture` VALUES
 (1000002408,'cny18_dogballoon','Dog Balloon','s',1,1,0,1,0,1,10029,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,63979,'other',0,1,1,NULL,'Dog Balloon','cny18_dogballoon desc',NULL,0,NULL,1,1,0,0,1,0,'newyear_2018',NULL,0,1,1,10029,'cny18_dogballoon'),
 (1000002409,'CF_500_moneytree','Credit Tree (worth 500 credits)','s',1,1,1,0,0,0,10030,1,1,1,1,1,'exchange',500,1,'0','0',0,0,0,0,1,63991,'credit',0,1,1,NULL,'Credit Tree (worth 500 credits)','CF_500_moneytree desc',NULL,0,NULL,1,0,0,0,0,1,'credit_furni',NULL,0,1,0,10030,'CF_500_moneytree'),
 (1000002410,'gift_bff_a','Old Timer Ingredient','s',1,1,1,0,0,0,10031,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64072,'other',4,1,1,NULL,'Old Timer Ingredient','gift_bff_a desc',NULL,0,NULL,1,0,0,0,0,1,'UA',NULL,0,1,1,10031,'gift_bff_a'),
-(1000002411,'crafting_jarhearts','Fusion Jar (use to craft items)','s',1,1,1,0,0,0,10032,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,64072,'other',0,1,1,NULL,'Fusion Jar (use to craft items)','crafting_jarhearts desc',NULL,0,'east18',1,0,0,0,0,1,'UA',NULL,0,1,1,10032,'crafting_jarhearts'),
+(1000002411,'crafting_jarhearts','Fusion Jar (use to craft items)','s',1,1,1,0,0,0,10032,1,1,1,1,1,'crafting_table',0,2,'0','0',0,0,0,0,1,64072,'other',0,1,1,NULL,'Fusion Jar (use to craft items)','crafting_jarhearts desc',NULL,0,'east18',1,0,0,0,0,1,'UA',NULL,0,1,1,10032,'crafting_jarhearts'),
 (1000002412,'gift_bff_b','New Timer Ingredient','s',1,1,1,0,0,0,10033,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64072,'other',4,1,1,NULL,'New Timer Ingredient','gift_bff_b desc',NULL,0,NULL,1,0,0,0,0,1,'UA',NULL,0,1,1,10033,'gift_bff_b'),
 (1000002413,'cine_r18_buggy','Director\'s Buggy','s',2,2,1.5,0,1,0,10034,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,64104,'other',4,2,2,NULL,'Director\'s Buggy','cine_r18_buggy desc',NULL,0,NULL,1,0,1,0,0,1.5,'habbowood',NULL,0,1,1,10034,'cine_r18_buggy'),
 (1000002414,'cine_r18_camera','Mobile Film Camera','s',1,1,1.5,0,1,0,10035,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,64104,'other',4,1,1,NULL,'Mobile Film Camera','cine_r18_camera desc',NULL,0,'1.3',1,0,1,0,0,1.5,'habbowood',NULL,0,1,1,10035,'cine_r18_camera'),
@@ -94523,7 +94705,7 @@ INSERT INTO `furniture` VALUES
 (1000002550,'tokyo_c18_toy8','RoboBoy Plushy','s',1,1,1.2,1,0,0,10171,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64270,'other',0,1,1,NULL,'RoboBoy Plushy','tokyo_c18_toy8 desc',NULL,0,NULL,1,0,0,0,1,1.2,'tokyo','',0,1,1,10171,'tokyo_c18_toy8'),
 (1000002551,'tokyo_c18_snackdisplay2','Tokyo Snack Rack','s',2,1,1,0,0,0,10172,1,1,1,1,1,'vendingmachine',0,1,'120,121','0',0,0,0,0,1,64270,'vending_machine',0,2,1,NULL,'Tokyo Snack Rack','tokyo_c18_snackdisplay2 desc',NULL,0,NULL,1,0,0,0,0,1,'tokyo','',0,1,1,10172,'tokyo_c18_snackdisplay2'),
 (1000002552,'clothing_r18_kitsunemask','Kitsune Mask','s',1,1,1.1,1,0,0,10173,1,1,1,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,64270,'other',0,1,1,NULL,'Kitsune Mask','clothing_r18_kitsunemask desc',NULL,0,'3700',23,0,0,0,1,1.1,'tokyo',NULL,0,1,1,10173,'clothing_r18_kitsunemask'),
-(1000002553,'tokyo_c18_craftbot','Toolbot (crafting table)','s',1,1,1,0,0,0,10174,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,64270,'other',0,1,1,NULL,'Toolbot (crafting table)','tokyo_c18_craftbot desc',NULL,0,'tokyo18',1,0,0,0,0,1,'tokyo','',0,1,1,10174,'tokyo_c18_craftbot'),
+(1000002553,'tokyo_c18_craftbot','Toolbot (crafting table)','s',1,1,1,0,0,0,10174,1,1,1,1,1,'crafting_table',0,3,'0','0',0,0,0,0,1,64270,'other',0,1,1,NULL,'Toolbot (crafting table)','tokyo_c18_craftbot desc',NULL,0,'tokyo18',1,0,0,0,0,1,'tokyo','',0,1,1,10174,'tokyo_c18_craftbot'),
 (1000002554,'tokyo_c18_shopfront','Tokyo Shopfront','s',2,1,4,1,0,1,10175,1,1,1,1,1,'default',0,4,'0','0',0,0,0,0,1,64270,'other',2,2,1,NULL,'Tokyo Shopfront','tokyo_c18_shopfront desc',NULL,0,NULL,1,1,0,0,1,4,'tokyo','',0,1,1,10175,'tokyo_c18_shopfront'),
 (1000002555,'clothing_harajukubow','Harajuku Bow','s',1,1,0.95,1,0,0,10176,1,1,1,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,64270,'other',0,1,1,NULL,'Harajuku Bow','clothing_harajukubow desc',NULL,0,'3703',23,0,0,0,1,0.95,'tokyo',NULL,0,1,1,10176,'clothing_harajukubow'),
 (1000002556,'tokyo_c18_sakura','Tokyo Sakura Tree','s',1,1,0,0,0,1,10177,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,64270,'other',0,1,1,NULL,'Tokyo Sakura Tree','tokyo_c18_sakura desc',NULL,0,NULL,1,1,0,0,0,0,'tokyo','nature',0,1,1,10177,'tokyo_c18_sakura'),
@@ -94983,7 +95165,7 @@ INSERT INTO `furniture` VALUES
 (1000003010,'fest_c19_backdrop3','Purple Festival Curtains','s',2,1,0,1,0,1,10631,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64917,'other',4,2,1,NULL,'Purple Festival Curtains','fest_c19_backdrop3 desc',NULL,0,NULL,1,1,0,0,1,0,'festival','',0,1,1,10631,'fest_c19_backdrop3'),
 (1000003011,'fest_c19_skull6','Opulent Festival Skull','s',1,1,0,1,0,1,10632,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64917,'other',0,1,1,NULL,'Opulent Festival Skull','fest_c19_skull6 desc',NULL,0,NULL,1,1,0,0,1,0,'festival','',0,1,1,10632,'fest_c19_skull6'),
 (1000003012,'fest_c19_sitar','Guru\'s Sitar','s',1,1,1,0,0,0,10633,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64917,'other',0,1,1,NULL,'Guru\'s Sitar','fest_c19_sitar desc',NULL,0,NULL,1,0,0,0,0,1,'festival','',0,1,1,10633,'fest_c19_sitar'),
-(1000003013,'fest_c19_craft','Artisan Sewing Box','s',1,1,1,0,0,0,10634,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64917,'other',0,1,1,NULL,'Artisan Sewing Box','fest_c19_craft desc',NULL,0,'fest19',1,0,0,0,0,1,'festival','',0,1,1,10634,'fest_c19_craft'),
+(1000003013,'fest_c19_craft','Artisan Sewing Box','s',1,1,1,0,0,0,10634,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,64917,'other',0,1,1,NULL,'Artisan Sewing Box','fest_c19_craft desc',NULL,0,'fest19',1,0,0,0,0,1,'festival','',0,1,1,10634,'fest_c19_craft'),
 (1000003014,'fest_c19_stool2','Green Festival Cushion','s',1,1,1.2,0,1,0,10635,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64917,'chair',0,1,1,NULL,'Green Festival Cushion','fest_c19_stool2 desc',NULL,0,NULL,1,0,1,0,0,1.2,'festival','',0,1,1,10635,'fest_c19_stool2'),
 (1000003015,'fest_c19_bprint2','Headgear Patterns','s',1,1,1,0,0,0,10636,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,64917,'other',0,1,1,NULL,'Headgear Patterns','fest_c19_bprint2 desc',NULL,0,NULL,1,0,0,0,0,1,'festival','',0,1,1,10636,'fest_c19_bprint2'),
 (1000003016,'fest_c19_stage','Festival Stage','s',2,2,1.2,1,0,1,10637,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,64917,'other',0,2,2,NULL,'Festival Stage','fest_c19_stage desc',NULL,0,NULL,1,1,0,0,1,1.2,'festival','',0,1,1,10637,'fest_c19_stage'),
@@ -95157,7 +95339,7 @@ INSERT INTO `furniture` VALUES
 (1000003184,'hween_c19_birchtree','Birch Tree','s',1,1,1,0,0,0,10805,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65185,'other',0,1,1,NULL,'Birch Tree','hween_c19_birchtree desc',NULL,0,NULL,1,0,0,0,0,1,'habboween_2019','nature',0,1,1,10805,'hween_c19_birchtree'),
 (1000003185,'hween_c19_firechild','Burning Phantom','s',1,1,1,0,0,0,10806,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65185,'other',4,1,1,NULL,'Burning Phantom','hween_c19_firechild desc',NULL,0,NULL,1,0,0,0,0,1,'habboween_2019','',0,1,1,10806,'hween_c19_firechild'),
 (1000003186,'hween_c19_bigroof','Big Witch Roof','s',2,1,1.29,1,0,1,10807,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,65185,'other',4,2,1,NULL,'Big Witch Roof','hween_c19_bigroof desc',NULL,0,NULL,1,1,0,0,1,1.29,'habboween_2019','',0,1,1,10807,'hween_c19_bigroof'),
-(1000003187,'hween_c19_witchcraft','Witch\'s Crafting Table','s',1,1,1,1,0,0,10808,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65185,'other',0,1,1,NULL,'Witch\'s Crafting Table','hween_c19_witchcraft desc',NULL,0,'hween19',1,0,0,0,1,1,'habboween_2019','',0,1,1,10808,'hween_c19_witchcraft'),
+(1000003187,'hween_c19_witchcraft','Witch\'s Crafting Table','s',1,1,1,1,0,0,10808,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,65185,'other',0,1,1,NULL,'Witch\'s Crafting Table','hween_c19_witchcraft desc',NULL,0,'hween19',1,0,0,0,1,1,'habboween_2019','',0,1,1,10808,'hween_c19_witchcraft'),
 (1000003188,'hween_c19_claddedwall','Witch Wall','s',2,1,4,1,0,0,10809,1,1,1,1,1,'default',0,6,'0','0',0,0,0,0,1,65185,'other',4,2,1,NULL,'Witch Wall','hween_c19_claddedwall desc',NULL,0,NULL,1,0,0,0,1,4,'habboween_2019','',0,1,1,10809,'hween_c19_claddedwall'),
 (1000003189,'clothing_possessedeyes','Possessed Eyes','s',1,1,0.95,1,0,0,10810,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,65185,'other',0,1,1,NULL,'Possessed Eyes','clothing_possessedeyes desc',NULL,0,'3845',23,0,0,0,1,0.95,'habboween_2019','',0,1,1,10810,'clothing_possessedeyes'),
 (1000003190,'clothing_nt_witchrobes','Witch Robes','s',1,1,2.7,1,0,0,10811,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,65185,'other',0,1,1,NULL,'Witch Robes','clothing_nt_witchrobes desc',NULL,0,'3848, 3849',23,0,0,0,1,2.7,'habboween_2019','',0,0,1,10811,'clothing_nt_witchrobes'),
@@ -95260,7 +95442,7 @@ INSERT INTO `furniture` VALUES
 (1000003287,'xmas_r19_crystalharp','Iridescent Ice Harp','s',1,1,1,0,0,0,10908,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65312,'other',0,1,1,NULL,'Iridescent Ice Harp','xmas_r19_crystalharp desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2019',NULL,0,1,1,10908,'xmas_r19_crystalharp'),
 (1000003288,'xmas_c19_archwall','Winter Palace Arch','s',2,1,0,1,0,1,10909,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,65312,'other',4,2,1,NULL,'Winter Palace Arch','xmas_c19_archwall desc',NULL,0,NULL,1,1,0,0,1,0,'xmas2019',NULL,0,1,1,10909,'xmas_c19_archwall'),
 (1000003289,'xmas_c19_furbanner','Winter Palace Banner','s',1,1,0,1,0,1,10910,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,65312,'other',0,1,1,NULL,'Winter Palace Banner','xmas_c19_furbanner desc',NULL,0,NULL,1,1,0,0,1,0,'xmas2019',NULL,0,1,1,10910,'xmas_c19_furbanner'),
-(1000003290,'xmas_c19_snowcraft','Snowman Crafting Table','s',1,1,1,0,0,0,10911,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,65312,'other',2,1,1,NULL,'Snowman Crafting Table','xmas_c19_snowcraft desc',NULL,0,'xmas19',1,0,0,0,0,1,'xmas2019',NULL,0,1,1,10911,'xmas_c19_snowcraft'),
+(1000003290,'xmas_c19_snowcraft','Snowman Crafting Table','s',1,1,1,0,0,0,10911,1,1,1,1,1,'crafting_table',0,3,'0','0',0,0,0,0,1,65312,'other',2,1,1,NULL,'Snowman Crafting Table','xmas_c19_snowcraft desc',NULL,0,'xmas19',1,0,0,0,0,1,'xmas2019',NULL,0,1,1,10911,'xmas_c19_snowcraft'),
 (1000003291,'clothing_nordicscarf','Regular Sized Scarf','s',1,1,1,0,0,0,10912,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,65312,'other',0,1,1,NULL,'Regular Sized Scarf','clothing_nordicscarf desc',NULL,0,'3867',23,0,0,0,0,1,'xmas2019',NULL,0,1,1,10912,'clothing_nordicscarf'),
 (1000003292,'xmas_c19_crystaltable','Winter Palace Table','s',1,3,1.1,1,0,0,10913,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65312,'other',0,1,3,NULL,'Winter Palace Table','xmas_c19_crystaltable desc',NULL,0,NULL,1,0,0,0,1,1.1,'xmas2019',NULL,0,1,1,10913,'xmas_c19_crystaltable'),
 (1000003293,'xmas_c19_catplushie','Chubby Cat','s',1,1,0.9,1,0,0,10914,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65312,'other',0,1,1,NULL,'Chubby Cat','xmas_c19_catplushie desc',NULL,0,NULL,1,0,0,0,1,0.9,'xmas2019',NULL,0,1,1,10914,'xmas_c19_catplushie'),
@@ -95554,7 +95736,7 @@ INSERT INTO `furniture` VALUES
 (1000003581,'india_c20_palmvase','Decorated Palm Vase','s',1,1,1.5,0,0,0,11202,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,65636,'other',0,1,1,NULL,'Decorated Palm Vase','india_c20_palmvase desc',NULL,0,NULL,1,0,0,0,0,1.5,'india',NULL,0,1,1,11202,'india_c20_palmvase'),
 (1000003582,'clothing_nt_moviestarhair','Bollywood Quiff (Non-tradeable)','s',1,1,0.95,1,0,0,11203,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,65636,'other',0,1,1,NULL,'Bollywood Quiff (Non-tradeable)','clothing_nt_moviestarhair desc',NULL,0,'3944',23,0,0,0,1,0.95,'india',NULL,0,0,1,11203,'clothing_nt_moviestarhair'),
 (1000003583,'clothing_grandexoticcape','Indian Villain Cape','s',1,1,1.5,0,0,0,11204,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,65636,'other',0,1,1,NULL,'Indian Villain Cape','clothing_grandexoticcape desc',NULL,0,'3946',23,0,0,0,0,1.5,'india',NULL,0,1,1,11204,'clothing_grandexoticcape'),
-(1000003584,'india_c20_sewingmachine','Sewing Station (Crafting Table)','s',1,1,1,0,0,0,11205,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65636,'other',0,1,1,NULL,'Sewing Station (Crafting Table)','india_c20_sewingmachine desc',NULL,0,'india20',1,0,0,0,0,1,'india',NULL,0,1,1,11205,'india_c20_sewingmachine'),
+(1000003584,'india_c20_sewingmachine','Sewing Station (Crafting Table)','s',1,1,1,0,0,0,11205,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,65636,'other',0,1,1,NULL,'Sewing Station (Crafting Table)','india_c20_sewingmachine desc',NULL,0,'india20',1,0,0,0,0,1,'india',NULL,0,1,1,11205,'india_c20_sewingmachine'),
 (1000003585,'india_c20_blueprintb','Indian Blueprint Book','s',1,1,0.2,1,0,0,11206,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65636,'other',0,1,1,NULL,'Indian Blueprint Book','india_c20_blueprintb desc',NULL,0,NULL,1,0,0,0,1,0.2,'india',NULL,0,1,1,11206,'india_c20_blueprintb'),
 (1000003586,'india_c20_eletable','Glass Elephant Table','s',1,1,1.5,1,0,0,11207,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,65636,'other',4,1,1,NULL,'Glass Elephant Table','india_c20_eletable desc',NULL,0,NULL,1,0,0,0,1,1.5,'india',NULL,0,1,1,11207,'india_c20_eletable'),
 (1000003587,'india_r20_exotictent','Exotic Pillow Den','s',2,2,0.5,0,1,0,11208,1,1,1,1,1,'default',0,4,'0','0',0,0,0,0,1,65636,'other',0,2,2,NULL,'Exotic Pillow Den','india_r20_exotictent desc',NULL,0,NULL,1,0,1,0,0,0.5,'india','',0,1,1,11208,'india_r20_exotictent'),
@@ -95956,7 +96138,7 @@ INSERT INTO `furniture` VALUES
 (1000003983,'plushie_c20_brownlion1','Brown Scarf Lion','s',1,1,1,0,0,0,11604,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Brown Scarf Lion','plushie_c20_brownlion1 desc',NULL,0,NULL,1,0,0,0,0,1,'plushie',NULL,0,1,1,11604,'plushie_c20_brownlion1'),
 (1000003984,'plushie_c20_rainbowbear3','Rainbow Flower Crown Bear','s',1,1,1,0,0,0,11605,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Rainbow Flower Crown Bear','plushie_c20_rainbowbear3 desc',NULL,0,NULL,1,0,0,0,0,1,'plushie',NULL,0,1,1,11605,'plushie_c20_rainbowbear3'),
 (1000003985,'plushie_c20_pinkbear2','Pink Bow Bear','s',1,1,1,0,0,0,11606,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Pink Bow Bear','plushie_c20_pinkbear2 desc',NULL,0,NULL,1,0,0,0,0,1,'plushie',NULL,0,1,1,11606,'plushie_c20_pinkbear2'),
-(1000003986,'plushie_c20_fluffmachine','Plushie Crafting Table','s',1,1,1,0,0,0,11607,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Plushie Crafting Table','plushie_c20_fluffmachine desc',NULL,0,'plushie20',1,0,0,0,0,1,'plushie',NULL,0,1,1,11607,'plushie_c20_fluffmachine'),
+(1000003986,'plushie_c20_fluffmachine','Plushie Crafting Table','s',1,1,1,0,0,0,11607,1,1,1,1,1,'crafting_table',0,3,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Plushie Crafting Table','plushie_c20_fluffmachine desc',NULL,0,'plushie20',1,0,0,0,0,1,'plushie',NULL,0,1,1,11607,'plushie_c20_fluffmachine'),
 (1000003987,'plushie_c20_pinkbunny','Pink Bunny','s',1,1,1,0,0,0,11608,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Pink Bunny','plushie_c20_pinkbunny desc',NULL,0,NULL,1,0,0,0,0,1,'plushie',NULL,0,1,1,11608,'plushie_c20_pinkbunny'),
 (1000003988,'plushie_c20_brownbear2','Brown Bow Bear','s',1,1,1,0,0,0,11609,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Brown Bow Bear','plushie_c20_brownbear2 desc',NULL,0,NULL,1,0,0,0,0,1,'plushie',NULL,0,1,1,11609,'plushie_c20_brownbear2'),
 (1000003989,'plushie_c20_fabric2','Light Fabric','s',1,1,0.3,1,0,0,11610,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Light Fabric','plushie_c20_fabric2 desc',NULL,0,NULL,1,0,0,0,1,0.3,'plushie',NULL,0,1,1,11610,'plushie_c20_fabric2'),
@@ -95969,7 +96151,7 @@ INSERT INTO `furniture` VALUES
 (1000003996,'clothing_r20_bearset','Winter Bear Accessories','s',1,1,2.7,1,0,0,11617,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,66057,'other',0,1,1,NULL,'Winter Bear Accessories','clothing_r20_bearset desc',NULL,0,'4039, 4040, 4041',23,0,0,0,1,2.7,'plushie',NULL,0,1,1,11617,'clothing_r20_bearset'),
 (1000003997,'xmas_r20_icefountain','Elven Ice Fountain','s',1,1,1,0,0,0,11618,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,66061,'other',0,1,1,NULL,'Elven Ice Fountain','xmas_r20_icefountain desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2020',NULL,0,1,1,11618,'xmas_r20_icefountain'),
 (1000003998,'xmas_c20_runerockgreen','Green Rune Rock','s',1,1,1,0,0,0,11619,1,1,1,1,1,'crackable_egg',0,1,'0','0',0,0,0,0,1,68651,'other',0,1,1,NULL,'Green Rune Rock','xmas_c20_runerockgreen desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2020',NULL,0,1,1,11619,'xmas_c20_runerockgreen'),
-(1000003999,'xmas_c20_crafter','Rock Crafter (crafting table)','s',1,1,1,0,0,0,11620,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,66061,'other',4,1,1,NULL,'Rock Crafter (crafting table)','xmas_c20_crafter desc',NULL,0,'xmas20',1,0,0,0,0,1,'xmas2020',NULL,0,1,1,11620,'xmas_c20_crafter'),
+(1000003999,'xmas_c20_crafter','Rock Crafter (crafting table)','s',1,1,1,0,0,0,11620,1,1,1,1,1,'crafting_table',0,3,'0','0',0,0,0,0,1,66061,'other',4,1,1,NULL,'Rock Crafter (crafting table)','xmas_c20_crafter desc',NULL,0,'xmas20',1,0,0,0,0,1,'xmas2020',NULL,0,1,1,11620,'xmas_c20_crafter'),
 (1000004000,'xmas_ltd20_yak','Himalayan Yak','s',1,2,2.4,0,1,0,11621,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66061,'other',0,1,2,NULL,'Himalayan Yak','xmas_ltd20_yak desc',NULL,0,NULL,1,0,1,0,0,2.4,'xmas2020',NULL,0,1,0,11621,'xmas_ltd20_yak'),
 (1000004001,'xmas_c20_smallrunestones','Rune Stones','s',1,1,1,0,0,0,11622,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66061,'other',0,1,1,NULL,'Rune Stones','xmas_c20_smallrunestones desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2020',NULL,0,1,1,11622,'xmas_c20_smallrunestones'),
 (1000004002,'xmas_r20_magicsword','Enchanted Sword','s',1,1,1,0,0,0,11623,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,66061,'other',0,1,1,NULL,'Enchanted Sword','xmas_r20_magicsword desc',NULL,0,'1094',1,0,0,0,0,1,'xmas2020',NULL,0,1,1,11623,'xmas_r20_magicsword'),
@@ -96424,7 +96606,7 @@ INSERT INTO `furniture` VALUES
 (1000004451,'hween_c21_spiderlily','Spider Lily','s',1,1,0.001,1,0,1,12072,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,66779,'other',0,1,1,NULL,'Spider Lily','hween_c21_spiderlily desc',NULL,0,NULL,1,1,0,0,1,0.001,'habboween_2021',NULL,0,1,1,12072,'hween_c21_spiderlily'),
 (1000004452,'hween_c21_giantbamboo','Giant Bamboo','s',1,1,0.00001,1,0,1,12073,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,66779,'other',0,1,1,NULL,'Giant Bamboo','hween_c21_giantbamboo desc',NULL,0,NULL,1,1,0,0,1,0.00001,'habboween_2021',NULL,0,1,1,12073,'hween_c21_giantbamboo'),
 (1000004453,'hween_c21_matchabowl','Bowl of Matcha','s',1,1,1,0,0,0,12074,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,66779,'other',0,1,1,NULL,'Bowl of Matcha','hween_c21_matchabowl desc',NULL,0,NULL,1,0,0,0,0,1,'habboween_2021',NULL,0,1,1,12074,'hween_c21_matchabowl'),
-(1000004454,'hween_c21_scrollaltar','Scroll Altar (crafting table)','s',1,1,1,0,0,0,12075,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,66779,'other',0,1,1,NULL,'Scroll Altar (crafting table)','hween_c21_scrollaltar desc',NULL,0,'hween21',1,0,0,0,0,1,'habboween_2021',NULL,0,1,1,12075,'hween_c21_scrollaltar'),
+(1000004454,'hween_c21_scrollaltar','Scroll Altar (crafting table)','s',1,1,1,0,0,0,12075,1,1,1,1,1,'crafting_table',0,3,'0','0',0,0,0,0,1,66779,'other',0,1,1,NULL,'Scroll Altar (crafting table)','hween_c21_scrollaltar desc',NULL,0,'hween21',1,0,0,0,0,1,'habboween_2021',NULL,0,1,1,12075,'hween_c21_scrollaltar'),
 (1000004455,'hween_c21_shadowkappa','Shadow Kappa','s',1,1,1,0,0,0,12076,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66779,'other',0,1,1,NULL,'Shadow Kappa','hween_c21_shadowkappa desc',NULL,0,NULL,1,0,0,0,0,1,'habboween_2021',NULL,0,1,1,12076,'hween_c21_shadowkappa'),
 (1000004456,'hween_c21_futon','Basic Futon','s',1,3,0.9,0,0,0,12077,1,1,1,1,1,'bed',0,3,'0','0',0,0,0,0,1,66779,'other',2,1,3,NULL,'Basic Futon','hween_c21_futon desc',NULL,0,NULL,1,0,0,1,0,0.9,'habboween_2021',NULL,0,1,1,12077,'hween_c21_futon'),
 (1000004457,'hween_c21_stonetrap','Mossy Stone Trap','s',1,1,0.1,1,0,1,12078,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,66779,'other',0,1,1,NULL,'Mossy Stone Trap','hween_c21_stonetrap desc',NULL,0,'0,3000',1,1,0,0,1,0.1,'habboween_2021',NULL,0,1,1,12078,'hween_c21_stonetrap'),
@@ -96750,9 +96932,9 @@ INSERT INTO `furniture` VALUES
 (1000004777,'bc_panel*5','Panel Block 5','s',2,1,2.01,1,0,0,12398,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#e14218,#ffffff,#ffffff,#ffffff,#e14218','Panel Block 5','bc_panel_5 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12398,'bc_panel*5'),
 (1000004778,'bc_panel*50','Panel Block 50','s',2,1,2.01,1,0,0,12399,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#9abd00,#ffffff,#ffffff,#ffffff,#9abd00','Panel Block 50','bc_panel_50 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12399,'bc_panel*50'),
 (1000004779,'bc_panel*51','Panel Block 51','s',2,1,2.01,1,0,0,12400,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#dbf96f,#ffffff,#ffffff,#ffffff,#dbf96f','Panel Block 51','bc_panel_51 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12400,'bc_panel*51'),
-(1000004780,'bc_panel*52','Panel Block 52','s',2,1,2.01,1,0,0,12401,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#bafa00,#ffffff,#ffffff,#ffffff,#bafa00','Panel Block 52','bc_panel_52 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12401,'bc_panel*52'),
-(1000004781,'bc_panel*53','Panel Block 53','s',2,1,2.01,1,0,0,12402,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#00ba00,#ffffff,#ffffff,#ffffff,#00ba00','Panel Block 53','bc_panel_53 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12402,'bc_panel*53');
+(1000004780,'bc_panel*52','Panel Block 52','s',2,1,2.01,1,0,0,12401,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#bafa00,#ffffff,#ffffff,#ffffff,#bafa00','Panel Block 52','bc_panel_52 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12401,'bc_panel*52');
 INSERT INTO `furniture` VALUES
+(1000004781,'bc_panel*53','Panel Block 53','s',2,1,2.01,1,0,0,12402,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#00ba00,#ffffff,#ffffff,#ffffff,#00ba00','Panel Block 53','bc_panel_53 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12402,'bc_panel*53'),
 (1000004782,'bc_panel*54','Panel Block 54','s',2,1,2.01,1,0,0,12403,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#007900,#ffffff,#ffffff,#ffffff,#007900','Panel Block 54','bc_panel_54 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12403,'bc_panel*54'),
 (1000004783,'bc_panel*55','Panel Block 55','s',2,1,2.01,1,0,0,12404,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#2e632e,#ffffff,#ffffff,#ffffff,#2e632e','Panel Block 55','bc_panel_55 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12404,'bc_panel*55'),
 (1000004784,'bc_panel*56','Panel Block 56','s',2,1,2.01,1,0,0,12405,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70394,'other',0,2,1,'#ffffff,#00aa00,#ffffff,#ffffff,#ffffff,#00aa00','Panel Block 56','bc_panel_56 desc',NULL,0,'-0.5',1,0,0,0,1,2.01,'buildersclub',NULL,0,0,1,12405,'bc_panel*56'),
@@ -97652,7 +97834,7 @@ INSERT INTO `furniture` VALUES
 (1000005678,'fantasy_c22_greenpotion','Potion of Strength','s',1,1,1,0,0,0,13300,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,67976,'other',0,1,1,NULL,'Potion of Strength','fantasy_c22_greenpotion desc',NULL,0,NULL,1,0,0,0,0,1,'fantasy',NULL,0,1,1,13300,'fantasy_c22_greenpotion'),
 (1000005679,'fantasy_c22_hangingflags','Hanging Flags','s',1,2,0.00001,1,0,1,13301,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,68965,'other',0,1,2,NULL,'Hanging Flags','fantasy_c22_hangingflags desc',NULL,0,NULL,1,1,0,0,1,0.00001,'fantasy',NULL,0,1,1,13301,'fantasy_c22_hangingflags'),
 (1000005680,'fantasy_c22_rune','Fantastical Rune Stones','s',1,1,1,0,0,0,13302,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,67976,'other',0,1,1,NULL,'Fantastical Rune Stones','fantasy_c22_rune desc',NULL,0,NULL,1,0,0,0,0,1,'fantasy',NULL,0,1,1,13302,'fantasy_c22_rune'),
-(1000005681,'fantasy_c22_craftsman','Village Blacksmith','s',1,1,1,0,0,0,13303,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,67976,'other',0,1,1,NULL,'Village Blacksmith','fantasy_c22_craftsman desc',NULL,0,'fntsy22',1,0,0,0,0,1,'fantasy',NULL,0,1,1,13303,'fantasy_c22_craftsman'),
+(1000005681,'fantasy_c22_craftsman','Village Blacksmith','s',1,1,1,0,0,0,13303,1,1,1,1,1,'crafting_table',0,3,'0','0',0,0,0,0,1,67976,'other',0,1,1,NULL,'Village Blacksmith','fantasy_c22_craftsman desc',NULL,0,'fntsy22',1,0,0,0,0,1,'fantasy',NULL,0,1,1,13303,'fantasy_c22_craftsman'),
 (1000005682,'fantasy_c22_trainingtarget','Target Practice','s',1,1,2.6,1,0,0,13304,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,67976,'other',0,1,1,NULL,'Target Practice','fantasy_c22_trainingtarget desc',NULL,0,NULL,1,0,0,0,1,2.6,'fantasy',NULL,0,1,1,13304,'fantasy_c22_trainingtarget'),
 (1000005683,'clothing_ultrafantasystaff','Powerful Fantasy Staff','s',1,1,1,0,0,0,13305,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,67976,'other',0,1,1,NULL,'Powerful Fantasy Staff','clothing_ultrafantasystaff desc',NULL,0,'4939',23,0,0,0,0,1,'fantasy',NULL,0,1,1,13305,'clothing_ultrafantasystaff'),
 (1000005684,'fantasy_ltd22_dragon','Fire-Breathing Dragon','s',1,3,9.4,0,1,0,13306,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,67976,'other',4,1,3,NULL,'Fire-Breathing Dragon','fantasy_ltd22_dragon desc',NULL,0,NULL,1,0,1,0,0,9.4,'fantasy',NULL,0,1,0,13306,'fantasy_ltd22_dragon'),
@@ -97930,7 +98112,7 @@ INSERT INTO `furniture` VALUES
 (1000005956,'xmas_c22_penguin5','Artist Penguin','s',1,1,1,0,0,0,13584,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Artist Penguin','xmas_c22_penguin5 desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13584,'xmas_c22_penguin5'),
 (1000005957,'xmas_c22_roofblock','Log Block','s',1,1,1,1,0,0,13585,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Log Block','xmas_c22_roofblock desc',NULL,0,NULL,1,0,0,0,1,1,'xmas2022',NULL,0,1,1,13585,'xmas_c22_roofblock'),
 (1000005958,'xmas_c22_penguin2','Bobblehead Penguin','s',1,1,1,0,0,0,13586,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Bobblehead Penguin','xmas_c22_penguin2 desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13586,'xmas_c22_penguin2'),
-(1000005959,'xmas_c22_reindeercrafting','Skillful Reindeer (crafting table)','s',1,1,1,0,0,0,13587,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Skillful Reindeer (crafting table)','xmas_c22_reindeercrafting desc',NULL,0,'xmas22',1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13587,'xmas_c22_reindeercrafting'),
+(1000005959,'xmas_c22_reindeercrafting','Skillful Reindeer (crafting table)','s',1,1,1,0,0,0,13587,1,1,1,1,1,'crafting_table',0,2,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Skillful Reindeer (crafting table)','xmas_c22_reindeercrafting desc',NULL,0,'xmas22',1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13587,'xmas_c22_reindeercrafting'),
 (1000005960,'xmas_c22_snowwindow','Snowy Window','s',2,1,0.0001,1,0,1,13588,1,1,1,1,1,'default',0,7,'0','0',0,0,0,0,1,68637,'other',0,2,1,NULL,'Snowy Window','xmas_c22_snowwindow desc',NULL,0,NULL,1,1,0,0,1,0.0001,'xmas2022',NULL,0,1,1,13588,'xmas_c22_snowwindow'),
 (1000005961,'xmas_c22_penguin6','Shy Penguin','s',1,1,1.8,0,0,0,13589,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Shy Penguin','xmas_c22_penguin6 desc',NULL,0,NULL,1,0,0,0,0,1.8,'xmas2022',NULL,0,1,1,13589,'xmas_c22_penguin6'),
 (1000005962,'xmas_c22_fondue','Fondue Spread','s',1,1,1,0,0,0,13590,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Fondue Spread','xmas_c22_fondue desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13590,'xmas_c22_fondue'),
@@ -97961,7 +98143,7 @@ INSERT INTO `furniture` VALUES
 (1000005987,'xmas_c22_ornament4','Blue Penguin Ornament','s',1,1,1,0,0,0,13615,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Blue Penguin Ornament','xmas_c22_ornament4 desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13615,'xmas_c22_ornament4'),
 (1000005988,'clothing_starryjumper','Star Jumper','s',1,1,1,0,0,0,13616,1,1,1,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Star Jumper','clothing_starryjumper desc',NULL,0,'5014',23,0,0,0,0,1,'xmas2022',NULL,0,1,1,13616,'clothing_starryjumper'),
 (1000005989,'xmas_c22_penguin12','Albino Penguin','s',1,1,1,0,0,0,13617,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Albino Penguin','xmas_c22_penguin12 desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13617,'xmas_c22_penguin12'),
-(1000005990,'xmas_c22_penguincrafting','Skillful Penguin (crafting table)','s',1,1,1,0,0,0,13618,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,68659,'other',0,1,1,NULL,'Skillful Penguin (crafting table)','xmas_c22_penguincrafting desc',NULL,0,'xmas22b',1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13618,'xmas_c22_penguincrafting'),
+(1000005990,'xmas_c22_penguincrafting','Skillful Penguin (crafting table)','s',1,1,1,0,0,0,13618,1,1,1,1,1,'crafting_table',0,2,'0','0',0,0,0,0,1,68659,'other',0,1,1,NULL,'Skillful Penguin (crafting table)','xmas_c22_penguincrafting desc',NULL,0,'xmas22b',1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13618,'xmas_c22_penguincrafting'),
 (1000005991,'xmas_c22_windowroof','Log Cabin Attic Window','s',2,2,1,0,0,0,13619,1,1,1,1,1,'default',0,4,'0','0',0,0,0,0,1,68637,'other',0,2,2,NULL,'Log Cabin Attic Window','xmas_c22_windowroof desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13619,'xmas_c22_windowroof'),
 (1000005992,'xmas_c22_present2','Extra Special Present','s',1,1,1,0,0,0,13620,1,1,1,1,1,'crackable_egg',0,1,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Extra Special Present','xmas_c22_present2 desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13620,'xmas_c22_present2'),
 (1000005993,'xmas_c22_penguin4','Sleeping Penguin','s',1,1,1,0,0,0,13621,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,68637,'other',0,1,1,NULL,'Sleeping Penguin','xmas_c22_penguin4 desc',NULL,0,NULL,1,0,0,0,0,1,'xmas2022',NULL,0,1,1,13621,'xmas_c22_penguin4'),
@@ -98212,7 +98394,7 @@ INSERT INTO `furniture` VALUES
 (1000006238,'clothing_trash','Distressed Trash Tank','s',1,1,0.1,1,0,0,13877,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,69143,'other',0,1,1,NULL,'Distressed Trash Tank','clothing_trash desc',NULL,0,'5110, 5111',23,0,0,0,1,0.1,'easter_2023',NULL,0,1,1,13877,'clothing_trash'),
 (1000006239,'easter_c23_recylingbinb','Bunny Recycling Bin (non-crackable)','s',1,1,1,0,0,0,13878,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,69143,'other',0,1,1,NULL,'Bunny Recycling Bin (non-crackable)','easter_c23_recylingbinb desc',NULL,0,NULL,1,0,0,0,0,1,'easter_2023',NULL,0,1,1,13878,'easter_c23_recylingbinb'),
 (1000006240,'easter_c23_solarbox','Solar Power Box','s',1,1,1.4,1,0,0,13879,1,1,1,1,1,'crackable_egg',0,1,'0','0',0,0,0,0,1,69143,'other',0,1,1,NULL,'Solar Power Box','easter_c23_solarbox desc',NULL,0,NULL,1,0,0,0,1,1.4,'easter_2023',NULL,0,1,1,13879,'easter_c23_solarbox'),
-(1000006241,'easter_c23_bunnycraftbot','Bunny Craft Bot','s',1,1,1,0,0,0,13880,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,69143,'other',0,1,1,NULL,'Bunny Craft Bot','easter_c23_bunnycraftbot desc',NULL,0,'easter23',1,0,0,0,0,1,'easter_2023',NULL,0,1,1,13880,'easter_c23_bunnycraftbot'),
+(1000006241,'easter_c23_bunnycraftbot','Bunny Craft Bot','s',1,1,1,0,0,0,13880,1,1,1,1,1,'crafting_table',0,2,'0','0',0,0,0,0,1,69143,'other',0,1,1,NULL,'Bunny Craft Bot','easter_c23_bunnycraftbot desc',NULL,0,'easter23',1,0,0,0,0,1,'easter_2023',NULL,0,1,1,13880,'easter_c23_bunnycraftbot'),
 (1000006242,'easter_c23_flowerlamp','Solar Flower Lamp','s',1,1,1,0,0,0,13881,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,69143,'lighting',0,1,1,NULL,'Solar Flower Lamp','easter_c23_flowerlamp desc',NULL,0,NULL,1,0,0,0,0,1,'easter_2023',NULL,0,1,1,13881,'easter_c23_flowerlamp'),
 (1000006243,'easter_c23_chocoegg','Delectable Chocolate Egg','s',1,1,1,0,0,0,13882,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,69143,'other',0,1,1,NULL,'Delectable Chocolate Egg','easter_c23_chocoegg desc',NULL,0,NULL,1,0,0,0,0,1,'easter_2023',NULL,0,1,1,13882,'easter_c23_chocoegg'),
 (1000006244,'easter_c23_greenhousewall','Grand Greenhouse Window','s',2,1,0.01,1,0,1,13883,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,69143,'other',0,2,1,NULL,'Grand Greenhouse Window','easter_c23_greenhousewall desc',NULL,0,NULL,1,1,0,0,1,0.01,'easter_2023',NULL,0,1,1,13883,'easter_c23_greenhousewall'),
@@ -98832,7 +99014,7 @@ INSERT INTO `furniture` VALUES
 (1000006858,'hween_c23_rajar3','Sun God Pharaoh Jar','s',1,1,1,0,0,0,14538,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70499,'other',0,1,1,NULL,'Sun God Pharaoh Jar','hween_c23_rajar3 desc',NULL,0,NULL,1,0,0,0,0,1,'habboween_2023',NULL,0,1,1,14538,'hween_c23_rajar3'),
 (1000006859,'hween_c23_tombwall','Tomb Wall','s',1,2,6,1,0,0,14539,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,70499,'other',0,1,2,NULL,'Tomb Wall','hween_c23_tombwall desc',NULL,0,NULL,1,0,0,0,1,6,'habboween_2023',NULL,0,1,1,14539,'hween_c23_tombwall'),
 (1000006860,'hween_c23_osirischestb','Deathly Chest','s',1,1,1,0,0,0,14540,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70499,'other',0,1,1,NULL,'Deathly Chest','hween_c23_osirischestb desc',NULL,0,NULL,1,0,0,0,0,1,'habboween_2023',NULL,0,1,1,14540,'hween_c23_osirischestb'),
-(1000006861,'hween_c23_bastetcraft','Lucky Cat Crafting Table','s',1,1,1,0,0,0,14541,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70499,'other',0,1,1,NULL,'Lucky Cat Crafting Table','hween_c23_bastetcraft desc',NULL,0,'hween23',1,0,0,0,0,1,'habboween_2023',NULL,0,1,1,14541,'hween_c23_bastetcraft'),
+(1000006861,'hween_c23_bastetcraft','Lucky Cat Crafting Table','s',1,1,1,0,0,0,14541,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,70499,'other',0,1,1,NULL,'Lucky Cat Crafting Table','hween_c23_bastetcraft desc',NULL,0,'hween23',1,0,0,0,0,1,'habboween_2023',NULL,0,1,1,14541,'hween_c23_bastetcraft'),
 (1000006862,'hween_c23_lovelock','2023 Habboween Lovelock','s',1,1,1,0,0,0,14542,1,1,1,1,1,'lovelock',0,2,'0','0',0,0,0,0,1,70521,'other',0,1,1,NULL,'2023 Habboween Lovelock','',NULL,0,NULL,1,0,0,0,0,1,'habboween_2023',NULL,0,1,1,14542,'hween_c23_lovelock'),
 (1000006863,'nft_h23_drone','Heli-Drone','s',1,1,5.2,0,1,0,14543,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70521,'other',0,1,1,NULL,'Heli-Drone','nft_h23_drone desc',NULL,0,NULL,1,0,1,0,0,5.2,'nft',NULL,0,0,0,14543,'nft_h23_drone'),
 (1000006864,'nft_h23_redtank','Tank Drone','s',1,1,2.3,0,1,0,14544,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70521,'other',0,1,1,NULL,'Tank Drone','nft_h23_redtank desc',NULL,0,NULL,1,0,1,0,0,2.3,'nft',NULL,0,0,0,14544,'nft_h23_redtank'),
@@ -98874,7 +99056,7 @@ INSERT INTO `furniture` VALUES
 (1000006900,'stellar_c23_sagittarius','Sagittarius Constellation','s',2,1,0,1,0,1,14585,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,70615,'other',2,2,1,NULL,'Sagittarius Constellation','stellar_c23_sagittarius desc',NULL,0,NULL,1,1,0,0,1,0,'stellar',NULL,0,1,1,14585,'stellar_c23_sagittarius'),
 (1000006901,'stellar_r23_ursaminor','Ursa Minor Plushie','s',1,1,1,0,0,0,14586,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,70615,'other',0,1,1,NULL,'Ursa Minor Plushie','stellar_r23_ursaminor desc',NULL,0,NULL,1,0,0,0,0,1,'stellar',NULL,0,1,1,14586,'stellar_r23_ursaminor'),
 (1000006902,'clothing_r23_galaxyhair','Long Galaxy Hair','s',1,1,1,0,0,0,14587,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,70615,'other',0,1,1,NULL,'Long Galaxy Hair','clothing_r23_galaxyhair desc',NULL,0,'5372',23,0,0,0,0,1,'stellar',NULL,0,1,1,14587,'clothing_r23_galaxyhair'),
-(1000006903,'stellar_c23_mooncraftingtable','Stellar Crafting Table','s',1,1,1,0,0,0,14588,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70615,'other',0,1,1,NULL,'Stellar Crafting Table','stellar_c23_mooncraftingtable desc',NULL,0,'stellar23',1,0,0,0,0,1,'stellar',NULL,0,1,1,14588,'stellar_c23_mooncraftingtable'),
+(1000006903,'stellar_c23_mooncraftingtable','Stellar Crafting Table','s',1,1,1,0,0,0,14588,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,70615,'other',0,1,1,NULL,'Stellar Crafting Table','stellar_c23_mooncraftingtable desc',NULL,0,'stellar23',1,0,0,0,0,1,'stellar',NULL,0,1,1,14588,'stellar_c23_mooncraftingtable'),
 (1000006904,'clothing_starwitchhat','Cosmic Witch Hat','s',1,1,1,0,0,0,14589,1,1,1,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,70615,'other',0,1,1,NULL,'Cosmic Witch Hat','clothing_starwitchhat desc',NULL,0,'5377',23,0,0,0,0,1,'stellar',NULL,0,1,1,14589,'clothing_starwitchhat'),
 (1000006905,'stellar_c23_libra','Libra Constellation','s',2,1,0,1,0,1,14590,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,70615,'other',2,2,1,NULL,'Libra Constellation','stellar_c23_libra desc',NULL,0,NULL,1,1,0,0,1,0,'stellar',NULL,0,1,1,14590,'stellar_c23_libra'),
 (1000006906,'clothing_r23_dragonmask','Cosmic Dragon Mask','s',1,1,1,0,0,0,14591,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,70615,'other',0,1,1,NULL,'Cosmic Dragon Mask','clothing_r23_dragonmask desc',NULL,0,'5371',23,0,0,0,0,1,'stellar',NULL,0,1,1,14591,'clothing_r23_dragonmask'),
@@ -98967,7 +99149,7 @@ INSERT INTO `furniture` VALUES
 (1000006993,'clothing_goldbookbag','Golden Work Bag','s',1,1,1,0,0,0,14678,1,1,1,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,70823,'other',0,1,1,NULL,'Golden Work Bag','clothing_goldbookbag desc',NULL,0,'5354',23,0,0,0,0,1,'xmas2023',NULL,0,1,1,14678,'clothing_goldbookbag'),
 (1000006994,'clothing_r23_ribbontop','Unwrap Me Ribbon','s',1,1,1,0,0,0,14679,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,70823,'other',0,1,1,NULL,'Unwrap Me Ribbon','clothing_r23_ribbontop desc',NULL,0,'5358, 5359',23,0,0,0,0,1,'xmas2023',NULL,0,1,1,14679,'clothing_r23_ribbontop'),
 (1000006995,'xmas_c23_advent9','Super Ducky','s',1,1,0.9,1,0,0,14680,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70823,'other',0,1,1,NULL,'Super Ducky','xmas_c23_advent9 desc',NULL,0,NULL,1,0,0,0,1,0.9,'xmas2023',NULL,0,1,1,14680,'xmas_c23_advent9'),
-(1000006996,'xmas_c23_chocolatecraftingtable','Chocolate Crafting Table','s',1,1,1,0,0,0,14681,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70823,'other',0,1,1,NULL,'Chocolate Crafting Table','xmas_c23_chocolatecraftingtable desc',NULL,0,'xmas23',1,0,0,0,0,1,'xmas2023',NULL,0,1,1,14681,'xmas_c23_chocolatecraftingtable'),
+(1000006996,'xmas_c23_chocolatecraftingtable','Chocolate Crafting Table','s',1,1,1,0,0,0,14681,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,70823,'other',0,1,1,NULL,'Chocolate Crafting Table','xmas_c23_chocolatecraftingtable desc',NULL,0,'xmas23',1,0,0,0,0,1,'xmas2023',NULL,0,1,1,14681,'xmas_c23_chocolatecraftingtable'),
 (1000006997,'clothing_baubleearrings2','Singular Bauble Earring','s',1,1,1,0,0,0,14682,1,1,1,1,1,'purchasable_clothing',0,2,'0','0',0,0,0,0,1,70823,'other',0,1,1,NULL,'Singular Bauble Earring','clothing_baubleearrings2 desc',NULL,0,'5315',23,0,0,0,0,1,'xmas2023',NULL,0,1,1,14682,'clothing_baubleearrings2'),
 (1000006998,'xmas_c23_chocolatebar','Chocolate Bar','s',1,1,0.1,1,0,1,14683,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,70823,'food',0,1,1,NULL,'Chocolate Bar','xmas_c23_chocolatebar desc',NULL,0,NULL,1,1,0,0,1,0.1,'xmas2023',NULL,0,1,1,14683,'xmas_c23_chocolatebar'),
 (1000006999,'xmas_c23_checkerfloor','Emporium Checkered Floor','s',2,2,0.1,1,0,1,14684,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,70823,'other',0,2,2,NULL,'Emporium Checkered Floor','xmas_c23_checkerfloor desc',NULL,0,NULL,1,1,0,0,1,0.1,'xmas2023',NULL,0,1,1,14684,'xmas_c23_checkerfloor'),
@@ -99257,7 +99439,7 @@ INSERT INTO `furniture` VALUES
 (1000007283,'easter_c24_shinyairbunny','Dazzling Air Bunny','s',1,1,1,0,0,0,15084,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,71245,'other',0,1,1,NULL,'Dazzling Air Bunny','easter_c24_shinyairbunny desc',NULL,0,NULL,1,0,0,0,0,1,'easter_2024',NULL,0,1,1,15084,'easter_c24_shinyairbunny'),
 (1000007284,'easter_c24_rainbowfruit','Rainbow Fruit','s',1,1,1,0,0,0,15085,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71245,'other',0,1,1,NULL,'Rainbow Fruit','easter_c24_rainbowfruit desc',NULL,0,NULL,1,0,0,0,0,1,'easter_2024',NULL,0,1,1,15085,'easter_c24_rainbowfruit'),
 (1000007285,'easter_c24_shinyfirebunny','Dazzling Fire Bunny','s',1,1,1,0,0,0,15086,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71245,'other',0,1,1,NULL,'Dazzling Fire Bunny','easter_c24_shinyfirebunny desc',NULL,0,NULL,1,0,0,0,0,1,'easter_2024',NULL,0,1,1,15086,'easter_c24_shinyfirebunny'),
-(1000007286,'easter_c24_craftingtable','Potting Crafting Table','s',1,2,1,0,0,0,15087,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71245,'other',0,1,2,NULL,'Potting Crafting Table','easter_c24_craftingtable desc',NULL,0,'easter24',1,0,0,0,0,1,'easter_2024',NULL,0,1,1,15087,'easter_c24_craftingtable'),
+(1000007286,'easter_c24_craftingtable','Potting Crafting Table','s',1,2,1,0,0,0,15087,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,71245,'other',0,1,2,NULL,'Potting Crafting Table','easter_c24_craftingtable desc',NULL,0,'easter24',1,0,0,0,0,1,'easter_2024',NULL,0,1,1,15087,'easter_c24_craftingtable'),
 (1000007287,'easter_c24_rainbowseed','Rainbow Seeds','s',1,1,1,0,0,0,15088,1,1,1,1,1,'crackable_egg',0,1,'0','0',0,0,0,0,1,71245,'other',0,1,1,NULL,'Rainbow Seeds','easter_c24_rainbowseed desc',NULL,0,NULL,1,0,0,0,0,1,'easter_2024',NULL,0,1,1,15088,'easter_c24_rainbowseed'),
 (1000007288,'easter_c24_cottage2','Refurbished Fae Cottage','s',4,4,0.0001,1,0,1,15089,1,1,1,1,1,'tent',0,2,'0','0',0,0,0,0,1,71245,'other',0,4,4,NULL,'Refurbished Fae Cottage','easter_c24_cottage2 desc',NULL,0,NULL,1,1,0,0,1,0.0001,'easter_2024',NULL,0,1,1,15089,'easter_c24_cottage2'),
 (1000007289,'easter_c24_firefruit','Fire Fruit','s',1,1,1,0,0,0,15090,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71245,'other',0,1,1,NULL,'Fire Fruit','easter_c24_firefruit desc',NULL,0,NULL,1,0,0,0,0,1,'easter_2024',NULL,0,1,1,15090,'easter_c24_firefruit'),
@@ -99513,7 +99695,7 @@ INSERT INTO `furniture` VALUES
 (1000007539,'nft_rare_colourable_pillar*2','nft_rare_colourable_pillar_2 name','s',1,1,3.5,1,0,0,15366,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71482,'other',0,1,1,'#FFFFFF,#00700D,#00700D','Doric Emerald Pillar','nft_rare_colourable_pillar_2 desc',NULL,0,NULL,1,0,0,0,1,3.5,'nftmint',NULL,0,1,0,15366,'nft_rare_colourable_pillar*2'),
 (1000007540,'nft_rare_colourable_pillar*3','nft_rare_colourable_pillar_3 name','s',1,1,3.5,1,0,0,15367,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71482,'other',0,1,1,'#FFFFFF,#7CDED4,#7CDED4','Doric Teal Pillar','nft_rare_colourable_pillar_3 desc',NULL,0,NULL,1,0,0,0,1,3.5,'nftmint',NULL,0,1,0,15367,'nft_rare_colourable_pillar*3'),
 (1000007541,'nft_md_limukaappi','Habbo Cola Machine','s',1,1,1,0,0,0,15368,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71482,'vending_machine',2,1,1,NULL,'Habbo Cola Machine','A sparkling and refreshing pixel drink!',NULL,0,NULL,1,0,0,0,0,1,'nftmint',NULL,0,1,0,15368,'nft_md_limukaappi'),
-(1000007542,'graffiti_c24_craftingtable','Possum?s Crafting Table','s',1,2,1,0,0,0,15369,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71546,'other',0,1,2,NULL,'Possum’s Crafting Table','graffiti_c24_craftingtable desc',NULL,0,'graffiti24',1,0,0,0,0,1,'graffiti',NULL,0,1,1,15369,'graffiti_c24_craftingtable'),
+(1000007542,'graffiti_c24_craftingtable','Possum?s Crafting Table','s',1,2,1,0,0,0,15369,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,71546,'other',0,1,2,NULL,'Possum’s Crafting Table','graffiti_c24_craftingtable desc',NULL,0,'graffiti24',1,0,0,0,0,1,'graffiti',NULL,0,1,1,15369,'graffiti_c24_craftingtable'),
 (1000007543,'graffiti_c24_bricks','Graffiti Bricks','s',1,1,0.7,1,0,0,15370,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71546,'other',0,1,1,NULL,'Graffiti Bricks','graffiti_c24_bricks desc',NULL,0,NULL,1,0,0,0,1,0.7,'graffiti',NULL,0,1,1,15370,'graffiti_c24_bricks'),
 (1000007544,'graffiti_r24_sofa','Graffitied Club Sofa','s',2,1,1,0,1,0,15371,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,71546,'other',2,2,1,NULL,'Graffitied Club Sofa','graffiti_r24_sofa desc',NULL,0,NULL,1,0,1,0,0,1,'graffiti',NULL,0,1,1,15371,'graffiti_r24_sofa'),
 (1000007545,'clothing_splattermask','Splattered Mask','s',1,1,1,1,0,0,15372,1,1,1,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,71546,'other',0,1,1,NULL,'Splattered Mask','clothing_splattermask desc',NULL,0,'5492',23,0,0,0,1,1,'graffiti',NULL,0,1,1,15372,'clothing_splattermask'),
@@ -100517,9 +100699,9 @@ INSERT INTO `furniture` VALUES
 (1000009149,'clothing_nftledhorns','LED Horns','s',1,1,1,0,0,0,18745,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,75066,'other',0,1,1,NULL,'LED Horns','clothing_nftledhorns desc',NULL,0,'6443,6444',23,0,0,0,0,1,'nft2026',NULL,0,0,0,18745,'clothing_nftledhorns'),
 (1000009150,'clothing_nftlittlemonkey','Mini Shoulder Monkey','s',1,1,1,0,0,0,18802,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,75185,'other',0,1,1,NULL,'Mini Shoulder Monkey','clothing_nftlittlemonkey desc',NULL,0,'6487',23,0,0,0,0,1,'nft2026',NULL,0,0,0,18802,'clothing_nftlittlemonkey'),
 (1000009151,'clothing_nftmayhair1','Big Bouffant Hair','s',1,1,1,0,0,0,18746,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,75066,'other',0,1,1,NULL,'Big Bouffant Hair','clothing_nftmayhair1 desc',NULL,0,'6465',23,0,0,0,0,1,'nft2026',NULL,0,0,0,18746,'clothing_nftmayhair1'),
-(1000009152,'clothing_nftmayhair2','Spiky Mullet','s',1,1,1,0,0,0,18747,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,75066,'other',0,1,1,NULL,'Spiky Mullet','clothing_nftmayhair2 desc',NULL,0,'6466',23,0,0,0,0,1,'nft2026',NULL,0,0,0,18747,'clothing_nftmayhair2'),
-(1000009153,'clothing_nftmayhair3','Tight Curls','s',1,1,1,0,0,0,18748,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,75066,'other',0,1,1,NULL,'Tight Curls','clothing_nftmayhair3 desc',NULL,0,'6467',23,0,0,0,0,1,'nft2026',NULL,0,0,0,18748,'clothing_nftmayhair3');
+(1000009152,'clothing_nftmayhair2','Spiky Mullet','s',1,1,1,0,0,0,18747,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,75066,'other',0,1,1,NULL,'Spiky Mullet','clothing_nftmayhair2 desc',NULL,0,'6466',23,0,0,0,0,1,'nft2026',NULL,0,0,0,18747,'clothing_nftmayhair2');
 INSERT INTO `furniture` VALUES
+(1000009153,'clothing_nftmayhair3','Tight Curls','s',1,1,1,0,0,0,18748,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,75066,'other',0,1,1,NULL,'Tight Curls','clothing_nftmayhair3 desc',NULL,0,'6467',23,0,0,0,0,1,'nft2026',NULL,0,0,0,18748,'clothing_nftmayhair3'),
 (1000009154,'clothing_nftmduckhat','Habbo Duck Hat','s',1,1,1,0,0,0,18676,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,74965,'other',0,1,1,NULL,'Habbo Duck Hat','clothing_nftmduckhat desc',NULL,0,'6413',23,0,0,0,0,1,'nftmerch',NULL,0,0,0,18676,'clothing_nftmduckhat'),
 (1000009155,'clothing_nftmerryxmasprint','Merry Xmas Print','s',1,1,1,0,0,0,18177,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,74426,'other',0,1,1,NULL,'Merry Xmas Print','clothing_nftmerryxmasprint desc',NULL,0,'6282',23,0,0,0,0,1,'nft2025',NULL,0,0,0,18177,'clothing_nftmerryxmasprint'),
 (1000009156,'clothing_nftmessycut','Wild Tufts','s',1,1,1,0,0,0,16529,0,0,0,1,1,'purchasable_clothing',0,1,'0','0',0,0,0,0,1,72612,'other',0,1,1,NULL,'Wild Tufts','clothing_nftmessycut desc',NULL,0,'5841',23,0,0,0,0,1,'nft2024',NULL,0,0,0,16529,'clothing_nftmessycut'),
@@ -103357,7 +103539,7 @@ INSERT INTO `furniture` VALUES
 (1000011988,'steam_duck','Steam Powered Duck','s',1,1,1,0,0,0,17627,0,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,73980,'other',0,1,1,NULL,'Steam Powered Duck','steam_duck desc',NULL,0,NULL,1,0,0,0,0,1,'ad_sales','',0,1,0,17627,'steam_duck'),
 (1000011989,'survival_c26_burntgrass','survival_c26_burntgrass name','s',2,2,0,1,0,1,19218,1,1,1,1,1,'default',0,5,'0','0',0,0,0,0,1,75808,'other',0,2,2,NULL,'Scorched Grass','survival_c26_burntgrass desc',NULL,0,NULL,1,1,0,0,1,0,'survival',NULL,0,1,1,19218,'survival_c26_burntgrass'),
 (1000011990,'survival_c26_cave','survival_c26_cave name','s',3,3,0.0001,1,0,1,19219,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,75808,'other',0,3,3,NULL,'Cave Hideout','survival_c26_cave desc',NULL,0,NULL,1,1,0,0,1,0.0001,'survival',NULL,0,1,1,19219,'survival_c26_cave'),
-(1000011991,'survival_c26_craftingtable','survival_c26_craftingtable name','s',1,2,1,0,0,0,19220,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,75808,'other',0,1,2,NULL,'Survivalist Crafting Table','survival_c26_craftingtable desc',NULL,0,'survival26',1,0,0,0,0,1,'survival',NULL,0,1,1,19220,'survival_c26_craftingtable'),
+(1000011991,'survival_c26_craftingtable','survival_c26_craftingtable name','s',1,2,1,0,0,0,19220,1,1,1,1,1,'crafting_table',0,1,'0','0',0,0,0,0,1,75808,'other',0,1,2,NULL,'Survivalist Crafting Table','survival_c26_craftingtable desc',NULL,0,'survival26',1,0,0,0,0,1,'survival',NULL,0,1,1,19220,'survival_c26_craftingtable'),
 (1000011992,'survival_c26_dystopiafence','survival_c26_dystopiafence name','s',1,2,1,0,0,0,19221,1,1,1,1,1,'default',0,2,'0','0',0,0,0,0,1,75808,'other',0,1,2,NULL,'Dystopian Fence Piece','survival_c26_dystopiafence desc',NULL,0,NULL,1,0,0,0,0,1,'survival',NULL,0,1,1,19221,'survival_c26_dystopiafence'),
 (1000011993,'survival_c26_dystopiagate','survival_c26_dystopiagate name','s',1,2,0.0001,0,0,1,19222,1,1,1,1,1,'gate',0,2,'0','0',0,0,0,0,1,75808,'gate',0,1,2,NULL,'Dystopian Gate','survival_c26_dystopiagate desc',NULL,0,NULL,1,1,0,0,0,0.0001,'survival',NULL,0,1,1,19222,'survival_c26_dystopiagate'),
 (1000011994,'survival_c26_factionsymbols','survival_c26_factionsymbols name','s',1,1,1,0,0,0,19223,1,1,1,1,1,'default',0,6,'0','0',0,0,0,0,1,75808,'other',2,1,1,NULL,'Faction Symbols','survival_c26_factionsymbols desc',NULL,0,NULL,1,0,0,0,0,1,'survival',NULL,0,1,1,19223,'survival_c26_factionsymbols'),
@@ -103722,9 +103904,7 @@ INSERT INTO `furniture` VALUES
 (1000012353,'bc_alpha1_w_recolorable','W Block','s',1,1,1,1,0,0,19344,1,0,0,0,0,'recolorable',0,1,'0','0',0,0,0,0,1,75914,'other',0,1,1,NULL,'W Block','bc_alpha1_w_recolorable desc',NULL,0,NULL,1,0,0,0,1,1,'buildersclub_alpha1_recolorable',NULL,0,0,1,19344,'bc_alpha1_w_recolorable'),
 (1000012354,'bc_alpha1_x_recolorable','X Block','s',1,1,1,1,0,0,19345,1,0,0,0,0,'recolorable',0,1,'0','0',0,0,0,0,1,75914,'other',0,1,1,NULL,'X Block','bc_alpha1_x_recolorable desc',NULL,0,NULL,1,0,0,0,1,1,'buildersclub_alpha1_recolorable',NULL,0,0,1,19345,'bc_alpha1_x_recolorable'),
 (1000012355,'bc_alpha1_y_recolorable','Y Block','s',1,1,1,1,0,0,19346,1,0,0,0,0,'recolorable',0,1,'0','0',0,0,0,0,1,75914,'other',0,1,1,NULL,'Y Block','bc_alpha1_y_recolorable desc',NULL,0,NULL,1,0,0,0,1,1,'buildersclub_alpha1_recolorable',NULL,0,0,1,19346,'bc_alpha1_y_recolorable'),
-(1000012356,'bc_alpha1_z_recolorable','Z Block','s',1,1,1,1,0,0,19347,1,0,0,0,0,'recolorable',0,1,'0','0',0,0,0,0,1,75914,'other',0,1,1,NULL,'Z Block','bc_alpha1_z_recolorable desc',NULL,0,NULL,1,0,0,0,1,1,'buildersclub_alpha1_recolorable',NULL,0,0,1,19347,'bc_alpha1_z_recolorable');
--- Habbo content sync 2026-11
-INSERT INTO `furniture` VALUES
+(1000012356,'bc_alpha1_z_recolorable','Z Block','s',1,1,1,1,0,0,19347,1,0,0,0,0,'recolorable',0,1,'0','0',0,0,0,0,1,75914,'other',0,1,1,NULL,'Z Block','bc_alpha1_z_recolorable desc',NULL,0,NULL,1,0,0,0,1,1,'buildersclub_alpha1_recolorable',NULL,0,0,1,19347,'bc_alpha1_z_recolorable'),
 (1000012357,'nft_h26_candycaneheart','nft_h26_candycaneheart name','i',1,1,0,1,0,0,4938,0,0,0,1,1,'default',0,1,'0','0',0,0,0,0,1,76088,'other',0,1,1,NULL,'nft_h26_candycaneheart name','nft_h26_candycaneheart desc',NULL,0,NULL,1,0,0,0,NULL,NULL,'nft2026',NULL,0,0,0,4938,'nft_h26_candycaneheart'),
 (1000012358,'greenscreen_wall','greenscreen_wall name','i',1,1,0,1,0,0,4939,1,1,1,1,1,'default',0,1,'0','0',0,0,0,0,1,76088,'other',0,1,1,NULL,'greenscreen_wall name','greenscreen_wall desc',NULL,0,NULL,1,0,0,0,NULL,NULL,'testing',NULL,0,1,1,4939,'greenscreen_wall'),
 (1000012359,'xmas_c26_stuffedstocking','xmas_c26_stuffedstocking name','i',1,1,0,1,0,0,4940,1,1,1,1,1,'default',0,3,'0','0',0,0,0,0,1,76088,'other',0,1,1,NULL,'xmas_c26_stuffedstocking name','xmas_c26_stuffedstocking desc',NULL,0,NULL,1,0,0,0,NULL,NULL,'xmas2026',NULL,0,1,1,4940,'xmas_c26_stuffedstocking'),
@@ -104583,6 +104763,42 @@ COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
 
 --
+-- Dumping data for table `mystery_box_prizes`
+--
+
+SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
+LOCK TABLES `mystery_box_prizes` WRITE;
+/*!40000 ALTER TABLE `mystery_box_prizes` DISABLE KEYS */;
+INSERT INTO `mystery_box_prizes` VALUES
+(1,44661,5),
+(2,44671,5),
+(3,44681,5),
+(4,44691,5),
+(5,44701,5),
+(6,45121,5),
+(7,45131,5),
+(8,45141,5),
+(9,45151,5),
+(10,45161,5),
+(11,45171,5),
+(12,45181,5),
+(13,45191,5),
+(14,45201,1),
+(15,45211,5),
+(16,45221,5),
+(17,45231,5),
+(18,45241,5),
+(19,45251,5),
+(20,45261,5),
+(21,45271,5),
+(22,45291,5),
+(23,45301,5);
+/*!40000 ALTER TABLE `mystery_box_prizes` ENABLE KEYS */;
+UNLOCK TABLES;
+COMMIT;
+SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
+
+--
 -- Dumping data for table `navigator_categories`
 --
 
@@ -104632,63 +104848,63 @@ SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `quests` WRITE;
 /*!40000 ALTER TABLE `quests` DISABLE KEYS */;
 INSERT INTO `quests` VALUES
-(2,'identity',1,14,1,'CHANGEFIGURE',10,'_2','0',NULL,NULL),
-(3,'social',2,9,1,'CHATWITHSOMEONE',10,'','0',NULL,NULL),
-(6,'social',5,12,1,'DANCE',10,'','0',NULL,NULL),
-(15,'social',1,8,1,'ENTEROTHERSROOM',10,'_2','0',NULL,NULL),
-(17,'identity',2,15,1,'CHANGEMOTTO',10,'','0',NULL,NULL),
-(101,'room_builder',1,0,3,'MOVEITEM',10,'_2','0',NULL,NULL),
-(104,'explore',1,17,1936,'FINDLIFEGUARDTOWER',10,'_2','0',NULL,NULL),
-(105,'room_builder',2,1,3,'ROTATEITEM',10,'','0',NULL,NULL),
-(106,'room_builder',3,2,1,'PLACEITEM',10,'','0',NULL,NULL),
-(107,'room_builder',4,3,1,'PICKUPITEM',10,'','0',NULL,NULL),
-(108,'room_builder',5,4,2,'SWITCHSTATE',10,'','0',NULL,NULL),
-(109,'room_builder',6,5,1,'STACKITEM',10,'','0',NULL,NULL),
-(110,'room_builder',7,6,1,'PLACEFLOOR',10,'','0',NULL,NULL),
-(111,'room_builder',8,7,1,'PLACEWALLPAPER',10,'_1','0',NULL,NULL),
-(113,'identity',3,16,1,'WEARBADGE',10,'','0',NULL,NULL),
-(115,'social',3,10,1,'REQUESTFRIEND',10,'','0',NULL,NULL),
-(116,'social',4,11,1,'GIVERESPECT',10,'','0',NULL,NULL),
-(118,'social',6,13,1,'WAVE',10,'','0',NULL,NULL),
-(119,'explore',2,17,1948,'SWIM',10,'','0',NULL,NULL),
-(120,'explore',3,17,1969,'FINDSURFBOARD',10,'','0',NULL,NULL),
-(121,'explore',4,17,1956,'FINDBEETLE',10,'','0',NULL,NULL),
-(122,'explore',5,17,1369,'FINDNEONFLOOR',10,'','0',NULL,NULL),
-(123,'explore',6,17,1375,'FINDDISCOBALL',10,'','0',NULL,NULL),
-(124,'explore',7,17,1019,'FINDJUKEBOX',10,'','0',NULL,NULL),
-(125,'explore',8,17,2050,'FINDBBGATE',10,'','0',NULL,NULL),
-(126,'explore',9,17,2040,'FINDBBTILE',10,'','0',NULL,NULL),
-(127,'explore',10,17,2049,'FINDBBTELEPORT',10,'','0',NULL,NULL),
-(128,'explore',11,17,2167,'FINDFREEZEGATE',10,'','0',NULL,NULL),
-(129,'explore',12,17,2172,'FINDFREEZESCOREBOARD',10,'','0',NULL,NULL),
-(130,'explore',13,17,2166,'FINDFREEZEEXITTILE',10,'','0',NULL,NULL),
-(131,'explore',14,17,1413,'ICESKATE',10,'','0',NULL,NULL),
-(132,'explore',15,17,2148,'FINDTAGPOLE',10,'','0',NULL,NULL),
-(133,'explore',16,17,2199,'ROLLERSKATE',10,'','0',NULL,NULL),
-(142,'xmas2012_30',0,19,4,'add_25_friends',0,'','0',NULL,'2012-12-03 06:00:00.000000'),
-(143,'xmas2012_1',1,20,10,'wave_10_users',0,'','0','2012-12-03 06:00:00.000000','2012-12-04 06:00:00.000000'),
-(144,'xmas2012_2',2,21,10,'blow_kiss',0,'','0','2012-12-04 06:00:00.000000','2012-12-05 06:00:00.000000'),
-(145,'xmas2012_3',3,22,1,'wear_hat',0,'','0','2012-12-05 06:00:00.000000','2012-12-06 06:00:00.000000'),
-(146,'xmas2012_4',4,23,1,'dance_with_others',0,'','0','2012-12-06 06:00:00.000000','2012-12-07 06:00:00.000000'),
-(147,'xmas2012_5',5,24,5,'gift_others',0,'','0','2012-12-07 06:00:00.000000','2012-12-08 06:00:00.000000'),
-(148,'xmas2012_6',6,25,1378,'its_snowing',0,'','0','2012-12-08 06:00:00.000000','2012-12-09 06:00:00.000000'),
-(149,'xmas2012_7',7,27,5,'pass_coffee',0,'','0','2012-12-09 06:00:00.000000','2012-12-09 06:00:00.000000'),
-(150,'xmas2012_8',8,28,5,'wave_reindeer',0,'','0','2012-12-10 06:00:00.000000','2012-12-11 06:00:00.000000'),
-(151,'xmas2012_9',9,23,1,'place_tree',0,'','0','2012-12-11 06:00:00.000000','2012-12-12 06:00:00.000000'),
-(152,'xmas2012_10',10,23,100,'dance',0,'','0','2012-12-12 06:00:00.000000','2012-12-24 06:00:00.000000'),
-(156,'xmas2012_11',11,0,0,'placeholder',10,'','0',NULL,NULL),
-(157,'xmas2012_12',12,0,0,'placeholder',10,'','0',NULL,NULL),
-(158,'xmas2012_13',13,0,0,'placeholder',10,'','0',NULL,NULL),
-(159,'xmas2012_14',14,0,0,'placeholder',10,'','0',NULL,NULL),
-(160,'xmas2012_15',15,0,0,'placeholder',10,'','0',NULL,NULL),
-(161,'xmas2012_16',16,0,0,'placeholder',10,'','0',NULL,NULL),
-(162,'xmas2012_17',17,0,0,'placeholder',10,'','0',NULL,NULL),
-(163,'xmas2012_18',18,0,0,'placeholder',10,'','0',NULL,NULL),
-(164,'xmas2012_19',19,0,0,'placeholder',10,'','0',NULL,NULL),
-(165,'xmas2012_20',20,0,0,'placeholder',10,'','0',NULL,NULL),
-(166,'xmas2012_21',0,0,0,'',10,'','0',NULL,NULL),
-(180,'xmas2012_22',22,17,45207,'find_fire',0,'','0','2012-12-24 06:00:00.000000','2012-12-24 06:00:00.000000'),
-(181,'xmas2012_23',23,29,300,'party',0,'','0',NULL,NULL);
+(2,'identity',1,14,1,'CHANGEFIGURE','MAIN_CHAIN',1,10,'_2',0,NULL,NULL),
+(3,'social',2,9,1,'CHATWITHSOMEONE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(6,'social',5,12,1,'DANCE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(15,'social',1,8,1,'ENTEROTHERSROOM','MAIN_CHAIN',1,10,'_2',0,NULL,NULL),
+(17,'identity',2,15,1,'CHANGEMOTTO','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(101,'room_builder',1,0,3,'MOVEITEM','MAIN_CHAIN',1,10,'_2',0,NULL,NULL),
+(104,'explore',1,17,1936,'FINDLIFEGUARDTOWER','MAIN_CHAIN',1,10,'_2',0,NULL,NULL),
+(105,'room_builder',2,1,3,'ROTATEITEM','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(106,'room_builder',3,2,1,'PLACEITEM','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(107,'room_builder',4,3,1,'PICKUPITEM','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(108,'room_builder',5,4,2,'SWITCHSTATE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(109,'room_builder',6,5,1,'STACKITEM','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(110,'room_builder',7,6,1,'PLACEFLOOR','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(111,'room_builder',8,7,1,'PLACEWALLPAPER','MAIN_CHAIN',1,10,'_1',0,NULL,NULL),
+(113,'identity',3,16,1,'WEARBADGE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(115,'social',3,10,1,'REQUESTFRIEND','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(116,'social',4,11,1,'GIVERESPECT','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(118,'social',6,13,1,'WAVE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(119,'explore',2,17,1948,'SWIM','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(120,'explore',3,17,1969,'FINDSURFBOARD','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(121,'explore',4,17,1956,'FINDBEETLE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(122,'explore',5,17,1369,'FINDNEONFLOOR','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(123,'explore',6,17,1375,'FINDDISCOBALL','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(124,'explore',7,17,1019,'FINDJUKEBOX','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(125,'explore',8,17,2050,'FINDBBGATE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(126,'explore',9,17,2040,'FINDBBTILE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(127,'explore',10,17,2049,'FINDBBTELEPORT','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(128,'explore',11,17,2167,'FINDFREEZEGATE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(129,'explore',12,17,2172,'FINDFREEZESCOREBOARD','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(130,'explore',13,17,2166,'FINDFREEZEEXITTILE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(131,'explore',14,17,1413,'ICESKATE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(132,'explore',15,17,2148,'FINDTAGPOLE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(133,'explore',16,17,2199,'ROLLERSKATE','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(142,'xmas2012_30',0,19,4,'add_25_friends','MAIN_CHAIN',1,0,'',0,NULL,'2012-12-03 06:00:00.000000'),
+(143,'xmas2012_1',1,20,10,'wave_10_users','MAIN_CHAIN',1,0,'',0,'2012-12-03 06:00:00.000000','2012-12-04 06:00:00.000000'),
+(144,'xmas2012_2',2,21,10,'blow_kiss','MAIN_CHAIN',1,0,'',0,'2012-12-04 06:00:00.000000','2012-12-05 06:00:00.000000'),
+(145,'xmas2012_3',3,22,1,'wear_hat','MAIN_CHAIN',1,0,'',0,'2012-12-05 06:00:00.000000','2012-12-06 06:00:00.000000'),
+(146,'xmas2012_4',4,23,1,'dance_with_others','MAIN_CHAIN',1,0,'',0,'2012-12-06 06:00:00.000000','2012-12-07 06:00:00.000000'),
+(147,'xmas2012_5',5,24,5,'gift_others','MAIN_CHAIN',1,0,'',0,'2012-12-07 06:00:00.000000','2012-12-08 06:00:00.000000'),
+(148,'xmas2012_6',6,25,1378,'its_snowing','MAIN_CHAIN',1,0,'',0,'2012-12-08 06:00:00.000000','2012-12-09 06:00:00.000000'),
+(149,'xmas2012_7',7,27,5,'pass_coffee','MAIN_CHAIN',1,0,'',0,'2012-12-09 06:00:00.000000','2012-12-09 06:00:00.000000'),
+(150,'xmas2012_8',8,28,5,'wave_reindeer','MAIN_CHAIN',1,0,'',0,'2012-12-10 06:00:00.000000','2012-12-11 06:00:00.000000'),
+(151,'xmas2012_9',9,23,1,'place_tree','MAIN_CHAIN',1,0,'',0,'2012-12-11 06:00:00.000000','2012-12-12 06:00:00.000000'),
+(152,'xmas2012_10',10,23,100,'dance','MAIN_CHAIN',1,0,'',0,'2012-12-12 06:00:00.000000','2012-12-24 06:00:00.000000'),
+(156,'xmas2012_11',11,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(157,'xmas2012_12',12,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(158,'xmas2012_13',13,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(159,'xmas2012_14',14,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(160,'xmas2012_15',15,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(161,'xmas2012_16',16,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(162,'xmas2012_17',17,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(163,'xmas2012_18',18,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(164,'xmas2012_19',19,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(165,'xmas2012_20',20,0,0,'placeholder','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(166,'xmas2012_21',0,0,0,'','MAIN_CHAIN',1,10,'',0,NULL,NULL),
+(180,'xmas2012_22',22,17,45207,'find_fire','MAIN_CHAIN',1,0,'',0,'2012-12-24 06:00:00.000000','2012-12-24 06:00:00.000000'),
+(181,'xmas2012_23',23,29,300,'party','MAIN_CHAIN',1,0,'',0,NULL,NULL);
 /*!40000 ALTER TABLE `quests` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;
@@ -105695,6 +105911,7 @@ INSERT INTO `role_permissions` VALUES
 (7,'moderation.tool'),
 (7,'moderation.trade_lock'),
 (7,'moderation.trade_lock_any'),
+(7,'moderation.user_email'),
 (7,'navigator.categories.staff'),
 (7,'navigator.events.moderate'),
 (7,'navigator.room_models.staff'),
@@ -105883,6 +106100,7 @@ INSERT INTO `role_permissions` VALUES
 (8,'moderation.tool'),
 (8,'moderation.trade_lock'),
 (8,'moderation.trade_lock_any'),
+(8,'moderation.user_email'),
 (8,'navigator.categories.staff'),
 (8,'navigator.events.moderate'),
 (8,'navigator.room_models.staff'),
@@ -105994,6 +106212,7 @@ INSERT INTO `role_permissions` VALUES
 (9,'command.pet'),
 (9,'command.pickall'),
 (9,'command.pickallbc'),
+(9,'command.plugins'),
 (9,'command.pull'),
 (9,'command.push'),
 (9,'command.regenmaps'),
@@ -106014,7 +106233,6 @@ INSERT INTO `role_permissions` VALUES
 (9,'command.spush'),
 (9,'command.stand'),
 (9,'command.stats'),
-(9,'command.stress'),
 (9,'command.summon'),
 (9,'command.superfastwalk'),
 (9,'command.takebadge'),
@@ -106081,6 +106299,7 @@ INSERT INTO `role_permissions` VALUES
 (9,'moderation.tool'),
 (9,'moderation.trade_lock'),
 (9,'moderation.trade_lock_any'),
+(9,'moderation.user_email'),
 (9,'navigator.categories.staff'),
 (9,'navigator.events.moderate'),
 (9,'navigator.room_models.staff'),
@@ -106108,6 +106327,8 @@ INSERT INTO `role_permissions` VALUES
 (9,'staff.ignore_advertisement_reports'),
 (9,'staff.ignore_mod_alert'),
 (9,'staff.receive_alerts'),
+(9,'stress.any_room'),
+(9,'stress.spawn'),
 (11,'camera.use'),
 (11,'catalog.pages.vip'),
 (11,'command.bubble'),

@@ -14,8 +14,6 @@ public interface IRoomManager
     bool TryGetModel(string id, [NotNullWhen(true)] out RoomModel? model);
     void UnloadRoom(uint roomId);
     bool TryLoadRoom(uint roomId, [NotNullWhen(true)] out Room? room);
-    List<Room> SearchGroupRooms(string query);
-    List<Room> SearchTaggedRooms(string query);
     List<Room> GetPopularRooms(int category, int amount = 50);
     List<Room> GetRecommendedRooms(int amount = 50, int currentRoomId = 0);
     List<Room> GetPopularRatedRooms(int amount = 50);
@@ -28,6 +26,10 @@ public interface IRoomManager
     bool TryGetRoom(uint roomId, [NotNullWhen(true)] out Room? room);
 
     RoomData? CreateRoom(GameClient session, string name, string description, int category, int maxVisitors, int tradeSettings, RoomModel model, string wallpaper = "0.0", string floor = "0.0",
+        string landscape = "0.0", int wallthick = 0, int floorthick = 0);
+
+    /// <summary>Creates a room for an owner who may be offline. Null when the name is too short.</summary>
+    RoomData? CreateRoom(RoomOwner owner, string name, string description, int category, int maxVisitors, int tradeSettings, RoomModel model, string wallpaper = "0.0", string floor = "0.0",
         string landscape = "0.0", int wallthick = 0, int floorthick = 0);
 
     ICollection<Room> GetRooms();
